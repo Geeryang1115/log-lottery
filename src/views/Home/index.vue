@@ -22,7 +22,7 @@ const { setDefaultPersonList, tableData, currentStatus, enterLottery, stopLotter
 const { globalConfig, prizeConfig } = useStore()
 const router = useRouter()
 
-const { getTopTitle: topTitle, getTextColor: textColor, getTextSize: textSize, getBackground: homeBackground, getCompanyName: companyName, getAnnualTheme: annualTheme, getTicketMode: ticketMode } = storeToRefs(globalConfig)
+const { getTopTitle: topTitle, getTextColor: textColor, getTextSize: textSize, getBackground: homeBackground, getCompanyName: companyName, getAnnualTheme: annualTheme, getTicketMode: ticketMode, getIsShowAdjustPanel: isShowAdjustPanel } = storeToRefs(globalConfig)
 const { getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
 const { isFullscreen, isBigScreen, toggleFullScreenMode, toggleBigScreen, exitBigScreen, bindStageHotkeys } = useStageDisplay()
 
@@ -106,7 +106,7 @@ watch(pendingMakeup, () => tryConsumeMakeup())
           </div>
 
           <!-- 无人认领 / 补抽调整条 -->
-          <div class="adjust-panel pointer-events-auto rounded-xl px-4 py-2">
+          <div v-if="isShowAdjustPanel" class="adjust-panel pointer-events-auto rounded-xl px-4 py-2">
             <div class="flex items-center justify-between gap-6 text-xs">
               <span class="text-amber-100 font-medium">
                 <template v-if="luckyTargets.length">有号码没人认领？点击下方券号标记后一键补抽</template>

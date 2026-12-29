@@ -13,6 +13,7 @@ const formData = defineModel<{ rowCount: number }>('formData', { required: true 
 const cardSizeValue = defineModel<{ width: number, height: number }>('cardSizeValue', { required: true })
 const isShowPrizeListValue = defineModel<boolean>('isShowPrizeListValue', { required: true })
 const isShowAvatarValue = defineModel<boolean>('isShowAvatarValue', { required: false })
+const isShowAdjustPanelValue = defineModel<boolean>('isShowAdjustPanelValue', { default: true })
 </script>
 
 <template>
@@ -81,6 +82,15 @@ const isShowAvatarValue = defineModel<boolean>('isShowAvatarValue', { required: 
       <input
         type="checkbox" :checked="isShowAvatarValue" class="border-solid checkbox checkbox-secondary border"
         @change="isShowAvatarValue = !isShowAvatarValue"
+      >
+    </div>
+    <div class="flex items-center justify-between w-full max-w-xs gap-2 mb-3 form-control">
+      <div class="label">
+        <span class="label-text">显示无人认领补抽调整条</span>
+      </div>
+      <input
+        type="checkbox" :checked="isShowAdjustPanelValue" class="border-solid checkbox checkbox-secondary border"
+        @change="isShowAdjustPanelValue = !isShowAdjustPanelValue"
       >
     </div>
   </fieldset>

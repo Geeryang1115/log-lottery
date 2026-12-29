@@ -39,6 +39,7 @@ export function useViewModel() {
         getWinMusic: isWinMusic,
         getTicketMode: ticketMode,
         getFunEasterEgg: funEasterEgg,
+        getIsShowAdjustPanel: isShowAdjustPanel,
     } = storeToRefs(globalConfig)
     const { getAlreadyPersonList: alreadyPersonList, getNotPersonList: notPersonList } = storeToRefs(personConfig)
 
@@ -65,6 +66,7 @@ export function useViewModel() {
     const isWinMusicValue = ref(structuredClone(isWinMusic.value))
     const ticketModeValue = ref(structuredClone(ticketMode.value))
     const funEasterEggValue = ref(structuredClone(funEasterEgg.value))
+    const isShowAdjustPanelValue = ref(structuredClone(isShowAdjustPanel.value))
     const formData = ref({
         rowCount: rowCountValue,
     })
@@ -221,6 +223,9 @@ export function useViewModel() {
     watch(funEasterEggValue, (val) => {
         globalConfig.setFunEasterEgg(Boolean(val))
     })
+    watch(isShowAdjustPanelValue, (val) => {
+        globalConfig.setIsShowAdjustPanel(Boolean(val))
+    })
     watch(textSizeValue, (val: number) => {
         globalConfig.setTextSize(val)
     })
@@ -278,5 +283,6 @@ export function useViewModel() {
         isWinMusicValue,
         ticketModeValue,
         funEasterEggValue,
+        isShowAdjustPanelValue,
     }
 }

@@ -10,6 +10,7 @@ export const useGlobalConfig = defineStore('global', {
                 rowCount: 17,
                 isSHowPrizeList: true,
                 isShowAvatar: false,
+                isShowAdjustPanel: true,
                 topTitle: i18n.global.t('data.defaultTitle'),
                 companyName: '',
                 ticketMode: true,
@@ -142,6 +143,9 @@ export const useGlobalConfig = defineStore('global', {
         // 获取是否显示头像
         getIsShowAvatar(state) {
             return state.globalConfig.isShowAvatar
+        },
+        getIsShowAdjustPanel(state) {
+            return state.globalConfig.isShowAdjustPanel ?? true
         },
         // 获取定时抽取时间
         getDefiniteTime(state) {
@@ -304,6 +308,9 @@ export const useGlobalConfig = defineStore('global', {
         setIsShowAvatar(isShowAvatar: boolean) {
             this.globalConfig.isShowAvatar = isShowAvatar
         },
+        setIsShowAdjustPanel(isShowAdjustPanel: boolean) {
+            this.globalConfig.isShowAdjustPanel = isShowAdjustPanel
+        },
         // 设置定时抽取时间
         setDefiniteTime(definiteTime: number | null) {
             this.globalConfig.definiteTime = definiteTime
@@ -319,6 +326,7 @@ export const useGlobalConfig = defineStore('global', {
                 winMusic: false,
                 isSHowPrizeList: true,
                 isShowAvatar: false,
+                isShowAdjustPanel: true,
                 topTitle: i18n.global.t('data.defaultTitle'),
                 companyName: '',
                 ticketMode: true,

@@ -43,6 +43,7 @@ const {
     isWinMusicValue,
     ticketModeValue,
     funEasterEggValue,
+    isShowAdjustPanelValue,
 } = useViewModel()
 </script>
 
@@ -72,6 +73,7 @@ const {
         v-model:card-size-value="cardSizeValue"
         v-model:is-show-prize-list-value="isShowPrizeListValue"
         v-model:is-show-avatar-value="isShowAvatarValue"
+        v-model:is-show-adjust-panel-value="isShowAdjustPanelValue"
         :reset-person-layout="resetPersonLayout"
         :is-row-count-change="isRowCountChange"
       />
