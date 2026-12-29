@@ -11,19 +11,23 @@ export const useGlobalConfig = defineStore('global', {
                 isSHowPrizeList: true,
                 isShowAvatar: false,
                 topTitle: i18n.global.t('data.defaultTitle'),
+                companyName: '',
+                ticketMode: true,
+                funEasterEgg: true,
+                annualTheme: 'ANNUAL GALA · 荣耀盛典',
                 language: browserLanguage,
                 definiteTime: null as number | null,
                 winMusic: false,
                 theme: {
-                    name: 'dracula',
-                    detail: { primary: '#0f5fd3' },
-                    cardColor: '#ff79c6',
+                    name: 'black',
+                    detail: { primary: '#D4AF37' },
+                    cardColor: '#D4AF37',
                     cardWidth: 140,
                     cardHeight: 200,
-                    textColor: '#00000000',
-                    luckyCardColor: '#ECB1AC',
+                    textColor: '#F5D061',
+                    luckyCardColor: '#F5D061',
                     textSize: 30,
-                    patternColor: '#1b66c9',
+                    patternColor: '#A88224',
                     patternList: defaultPatternList as number[],
                     background: {}, // 背景颜色或图片
                     font: '微软雅黑',
@@ -47,6 +51,18 @@ export const useGlobalConfig = defineStore('global', {
         // 获取标题
         getTopTitle(state) {
             return state.globalConfig.topTitle
+        },
+        getCompanyName(state) {
+            return state.globalConfig.companyName ?? ''
+        },
+        getTicketMode(state) {
+            return state.globalConfig.ticketMode ?? true
+        },
+        getFunEasterEgg(state) {
+            return state.globalConfig.funEasterEgg ?? true
+        },
+        getAnnualTheme(state) {
+            return state.globalConfig.annualTheme ?? ''
         },
         // 获取行数
         getRowCount(state) {
@@ -148,6 +164,18 @@ export const useGlobalConfig = defineStore('global', {
         // 设置标题
         setTopTitle(topTitle: string) {
             this.globalConfig.topTitle = topTitle
+        },
+        setCompanyName(companyName: string) {
+            this.globalConfig.companyName = companyName
+        },
+        setTicketMode(ticketMode: boolean) {
+            this.globalConfig.ticketMode = ticketMode
+        },
+        setFunEasterEgg(funEasterEgg: boolean) {
+            this.globalConfig.funEasterEgg = funEasterEgg
+        },
+        setAnnualTheme(annualTheme: string) {
+            this.globalConfig.annualTheme = annualTheme
         },
         // 设置主题
         setTheme(theme: any) {
@@ -292,18 +320,22 @@ export const useGlobalConfig = defineStore('global', {
                 isSHowPrizeList: true,
                 isShowAvatar: false,
                 topTitle: i18n.global.t('data.defaultTitle'),
+                companyName: '',
+                ticketMode: true,
+                funEasterEgg: true,
+                annualTheme: 'ANNUAL GALA · 荣耀盛典',
                 language: browserLanguage,
                 definiteTime: null,
                 theme: {
-                    name: 'dracula',
-                    detail: { primary: '#0f5fd3' },
-                    cardColor: '#ff79c6',
+                    name: 'black',
+                    detail: { primary: '#D4AF37' },
+                    cardColor: '#D4AF37',
                     cardWidth: 140,
                     cardHeight: 200,
-                    textColor: '#00000000',
-                    luckyCardColor: '#ECB1AC',
+                    textColor: '#F5D061',
+                    luckyCardColor: '#F5D061',
                     textSize: 30,
-                    patternColor: '#1b66c9',
+                    patternColor: '#A88224',
                     patternList: defaultPatternList as number[],
                     background: {}, // 背景颜色或图片
                     font: '微软雅黑',

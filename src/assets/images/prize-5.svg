@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384" width="384" height="384">
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF3B0"/>
+      <stop offset="45%" stop-color="#E5C158"/>
+      <stop offset="100%" stop-color="#A8801F"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#2B230D"/>
+      <stop offset="70%" stop-color="#121009"/>
+      <stop offset="100%" stop-color="#070605"/>
+    </radialGradient>
+  </defs>
+  <rect x="6" y="6" width="372" height="372" rx="64" fill="url(#bg)" stroke="url(#gold)" stroke-width="8"/>
+  <circle cx="192" cy="188" r="132" fill="none" stroke="url(#gold)" stroke-width="2" opacity="0.45"/>
+  <circle cx="192" cy="188" r="120" fill="none" stroke="#D4AF37" stroke-dasharray="4 8" stroke-width="1.5" opacity="0.5"/>
+  <rect x="112" y="156" width="160" height="104" rx="10" fill="url(#gold)" stroke="#FFF1B8" stroke-width="3"/><rect x="100" y="126" width="184" height="34" rx="8" fill="url(#gold)" stroke="#FFF1B8" stroke-width="3"/><rect x="180" y="126" width="24" height="134" fill="#4A3305" opacity="0.65"/><path d="M192 126 C150 122 144 86 166 86 C184 86 192 110 192 126 Z M192 126 C234 122 240 86 218 86 C200 86 192 110 192 126 Z" fill="#E5C158" stroke="#FFF1B8" stroke-width="2"/>
+</svg>

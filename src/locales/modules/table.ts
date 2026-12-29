@@ -28,6 +28,11 @@ export const tableEn = {
     time: 'Time',
     // view setting
     title: 'Main Title',
+    companyName: 'Company Name',
+    annualTheme: 'Annual Party Theme (Subtitle)',
+    applyBlackGold: 'Apply Black & Gold Theme',
+    uploadBackgroundImage: 'Upload Background & Apply',
+    backgroundUploadHint: 'JPG/PNG supported, stored locally for offline use',
     columnNumber: 'Column Number',
     theme: 'Theme',
     language: 'Language',
@@ -80,6 +85,11 @@ export const tableZhCn = {
     time: '时间',
     // view setting
     title: '主标题',
+    companyName: '公司名称',
+    annualTheme: '年会主题（副标题）',
+    applyBlackGold: '一键应用黑金主题',
+    uploadBackgroundImage: '上传背景图并应用',
+    backgroundUploadHint: '支持 JPG/PNG，自动保存在本地，断网可用',
     columnNumber: '列数',
     theme: '主题',
     language: '语言',

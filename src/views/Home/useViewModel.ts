@@ -1,12 +1,13 @@
 import type { Material, Object3D } from 'three'
 import type { TargetType } from './type'
-import type { IPersonConfig } from '@/types/storeType'
+import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import * as TWEEN from '@tweenjs/tween.js'
 import { storeToRefs } from 'pinia'
 import { PerspectiveCamera, Scene } from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three-css3d'
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js'
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { v4 as uuidv4 } from 'uuid'
 import { useToast } from 'vue-toast-notification'
 import dongSound from '@/assets/audio/end.mp3'
 import enterAudio from '@/assets/audio/enter.wav'
@@ -15,7 +16,11 @@ import { CONFETTI_FIRE_MAX_COUNT, SINGLE_TIME_MAX_PERSON_COUNT } from '@/constan
 import { useElementPosition, useElementStyle } from '@/hooks/useElement'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { defaultPersonList } from '@/store/data'
+import { useLotteryRecordStore } from '@/store/lotteryRecord'
 import { selectCard } from '@/utils'
+import { IndexDb } from '@/utils/dexie'
+import { formatTicketCode, getTicketEasterEgg } from '@/utils/ticketAlias'
 import { rgba } from '@/utils/color'
 import { LotteryStatus } from './type'
 import { confettiFire, createSphereVertices, createTableVertices, getRandomElements, initTableData } from './utils'
@@ -45,6 +50,8 @@ export function useViewModel() {
         getTitleFontSyncGlobal: titleFontSyncGlobal,
         getDefiniteTime: definiteTime,
         getWinMusic: isPlayWinMusic,
+        getTicketMode: ticketMode,
+        getFunEasterEgg: funEasterEgg,
     } = storeToRefs(globalConfig)
     // three初始值
     const ballRotationY = ref(0)
@@ -73,6 +80,12 @@ export function useViewModel() {
     const isInitialDone = ref<boolean>(false)
     const animationFrameId = ref<any>(null)
     const playingAudios = ref<HTMLAudioElement[]>([])
+    const isRolling = ref(false)
+    const luckyEggs = ref<Array<{ code: string, label: string, text: string }>>([])
+    const originalBatchCount = ref(0)
+    const markedUnclaimedIds = ref<Array<number | string>>([])
+    const eggCardIndexMap = new Map<number, string>()
+    const lotteryRecordStore = useLotteryRecordStore()
 
     // 抽奖音乐相关
     const lotteryMusic = ref<HTMLAudioElement | null>(null)
@@ -90,10 +103,10 @@ export function useViewModel() {
         camera.value = new PerspectiveCamera(felidView, aspect, nearPlane, farPlane)
         camera.value.position.z = cameraZ.value
         renderer.value = new CSS3DRenderer()
-        renderer.value.setSize(width, height * 0.9)
+        renderer.value.setSize(width, height)
         renderer.value.domElement.style.position = 'absolute'
-        // 垂直居中
-        renderer.value.domElement.style.paddingTop = '50px'
+        // 全屏居中，保证投影中心与视口中心重合
+        renderer.value.domElement.style.paddingTop = '0px'
         renderer.value.domElement.style.top = '50%'
         renderer.value.domElement.style.left = '50%'
         renderer.value.domElement.style.transform = 'translate(-50%, -50%)'
@@ -158,6 +171,7 @@ export function useViewModel() {
                 scale: 1,
                 textSize: textSize.value,
                 mod: 'default',
+                ticketMode: ticketMode.value,
             },
             )
             const object = new CSS3DObject(element)
@@ -225,6 +239,7 @@ export function useViewModel() {
                                     scale: 1,
                                     textSize: textSize.value,
                                     mod: 'sphere',
+                                    ticketMode: ticketMode.value,
                                 })
                             })
                         }
@@ -261,11 +276,14 @@ export function useViewModel() {
      */
     function animation() {
         TWEEN.update()
+        if (isRolling.value && scene.value) {
+            scene.value.rotation.y += 0.115
+            scene.value.rotation.x = 0.12
+            render()
+        }
         if (controls.value) {
             controls.value.update()
         }
-        // 设置自动旋转
-        // 设置相机位置
         animationFrameId.value = requestAnimationFrame(animation)
     }
     /**
@@ -275,22 +293,21 @@ export function useViewModel() {
      */
     function rollBall(rotateY: number, duration: number) {
         TWEEN.removeAll()
+        isRolling.value = false
 
         return new Promise((resolve) => {
-            scene.value.rotation.y = 0
-            ballRotationY.value = Math.PI * rotateY * 1000
+            ballRotationY.value = scene.value.rotation.y + Math.PI * rotateY * 2
             const rotateObj = new TWEEN.Tween(scene.value.rotation)
             rotateObj
                 .to(
                     {
-                        // x: Math.PI * rotateX * 1000,
                         x: 0,
                         y: ballRotationY.value,
-                        // z: Math.PI * rotateZ * 1000
                         z: 0,
                     },
                     duration * 1000,
                 )
+                .easing(TWEEN.Easing.Cubic.InOut)
                 .onUpdate(render)
                 .start()
                 .onStop(() => {
@@ -329,8 +346,6 @@ export function useViewModel() {
                     .onUpdate(render)
                     .start()
                     .onComplete(() => {
-                        canOperate.value = true
-                        // camera.value.lookAt(scene.value.position)
                         camera.value.position.y = 0
                         camera.value.position.x = 0
                         camera.value.position.z = 3000
@@ -338,6 +353,7 @@ export function useViewModel() {
                         camera.value.rotation.y = 0
                         camera.value.rotation.z = -0
                         controls.value.reset()
+                        render()
                     })
             })
     }
@@ -475,14 +491,22 @@ export function useViewModel() {
             }
         }
         canOperate.value = false
+        isRolling.value = false
+        luckyEggs.value = []
+        eggCardIndexMap.clear()
+        objects.value.forEach((obj) => {
+            if (obj.element) {
+                obj.element.style.opacity = '1'
+            }
+        })
         await transform(targets.sphere, 1000)
         currentStatus.value = LotteryStatus.ready
-        rollBall(0.1, 2000)
+        rollBall(0.25, 2000)
     }
     /**
      * @description 开始抽奖
      */
-    function startLottery() {
+    function startLottery(overrideCount?: number) {
         if (!canOperate.value) {
             return
         }
@@ -497,10 +521,11 @@ export function useViewModel() {
 
             return
         }
-        // personPool.value = currentPrize.value.isAll ? notThisPrizePersonList.value : notPersonList.value
         personPool.value = currentPrize.value.isAll ? [...notThisPrizePersonList.value] : [...notPersonList.value]
-        // 验证抽奖人数是否还够
-        if (personPool.value.length < currentPrize.value.count - currentPrize.value.isUsedCount) {
+        const requiredPoolCount = typeof overrideCount === 'number' && overrideCount > 0
+            ? overrideCount
+            : currentPrize.value.count - currentPrize.value.isUsedCount
+        if (personPool.value.length < requiredPoolCount) {
             toast.open({
                 message: i18n.global.t('error.personNotEnough'),
                 type: 'warning',
@@ -525,6 +550,11 @@ export function useViewModel() {
             }
         }
         luckyCount.value = leftover < luckyCount.value ? leftover : luckyCount.value
+        if (typeof overrideCount === 'number' && overrideCount > 0) {
+            luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length)
+        }
+        originalBatchCount.value = luckyCount.value
+        markedUnclaimedIds.value = []
         // 重构抽奖函数
         luckyTargets.value = getRandomElements(personPool.value, luckyCount.value)
         luckyTargets.value.forEach((item) => {
@@ -538,15 +568,18 @@ export function useViewModel() {
             // message: `现在抽取${currentPrize.value.name} ${leftover}人`,
             message: i18n.global.t('error.startDraw', { count: currentPrize.value.name, leftover }),
             type: 'default',
-            position: 'top-right',
-            duration: 8000,
+            position: 'top-left',
+            duration: 6000,
         })
 
         // 开始播放抽奖音乐
         startLotteryMusic()
 
+        luckyEggs.value = []
+        eggCardIndexMap.clear()
         currentStatus.value = LotteryStatus.running
-        rollBall(10, 3000)
+        TWEEN.removeAll()
+        isRolling.value = true
         if (definiteTime.value) {
             setTimeout(() => {
                 if (currentStatus.value === LotteryStatus.running) {
@@ -568,17 +601,44 @@ export function useViewModel() {
         // 播放结束音效
         playEndSound()
 
-        //   clearInterval(intervalTimer.value)
-        //   intervalTimer.value = null
         canOperate.value = false
-        rollBall(0, 1)
+        isRolling.value = false
+        resetCamera()
+
+        // 球体平滑减速并停在整圈位置，避免瞬间跳回 0 角度
+        const currentRotY = scene.value ? scene.value.rotation.y : 0
+        const targetRotY = Math.ceil(currentRotY / (Math.PI * 2)) * Math.PI * 2
+        if (scene.value) {
+            new TWEEN.Tween(scene.value.rotation)
+                .to({ x: 0, y: targetRotY, z: 0 }, 1200)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .onUpdate(render)
+                .start()
+        }
 
         const windowSize = { width: window.innerWidth, height: window.innerHeight }
+        const totalLuckyCount = luckyTargets.value.length
+        const eggLabelByPerson = new Map<number | string, string>()
+        luckyEggs.value = []
+        luckyTargets.value.forEach((person) => {
+            if (!funEasterEgg.value) {
+                return
+            }
+            const egg = getTicketEasterEgg(person.uid, true)
+            if (egg.egg) {
+                eggLabelByPerson.set(person.id, egg.label)
+                luckyEggs.value.push({ code: formatTicketCode(person.uid), label: egg.label, text: egg.text })
+            }
+        })
+        let landedCount = 0
         luckyTargets.value.forEach((person: IPersonConfig, index: number) => {
             const cardIndex = selectCard(luckyCardList.value, tableData.value.length, person.id)
             luckyCardList.value.push(cardIndex)
-            const totalLuckyCount = luckyTargets.value.length
             const item = objects.value[cardIndex]
+            if (!item) {
+                landedCount++
+                return
+            }
             const { xTable, yTable, scale } = useElementPosition(
                 item,
                 rowCount.value,
@@ -587,12 +647,14 @@ export function useViewModel() {
                 windowSize,
                 index,
             )
+            const delay = index * 90
             new TWEEN.Tween(item.position)
                 .to({
                     x: xTable,
                     y: yTable,
                     z: 1000,
-                }, 1200)
+                }, 1100)
+                .delay(delay)
                 .easing(TWEEN.Easing.Exponential.InOut)
                 .onStart(() => {
                     item.element = useElementStyle({
@@ -606,12 +668,24 @@ export function useViewModel() {
                         scale,
                         textSize: textSize.value,
                         mod: 'lucky',
+                        ticketMode: ticketMode.value,
+                        eggLabel: eggLabelByPerson.get(person.id) || '',
                     })
+                    if (eggLabelByPerson.has(person.id)) {
+                        eggCardIndexMap.set(cardIndex, eggLabelByPerson.get(person.id)!)
+                    }
+                    render()
                 })
+                .onUpdate(render)
                 .start()
                 .onComplete(() => {
-                    canOperate.value = true
-                    currentStatus.value = LotteryStatus.end
+                    landedCount++
+                    playWinMusic()
+                    confettiFire(index, 3)
+                    if (landedCount >= totalLuckyCount) {
+                        canOperate.value = true
+                        currentStatus.value = LotteryStatus.end
+                    }
                 })
             new TWEEN.Tween(item.rotation)
                 .to({
@@ -619,14 +693,22 @@ export function useViewModel() {
                     y: 0,
                     z: 0,
                 }, 900)
+                .delay(delay)
                 .easing(TWEEN.Easing.Exponential.InOut)
+                .onUpdate(render)
                 .start()
-                .onComplete(() => {
-                    playWinMusic()
-                    confettiFire(index, CONFETTI_FIRE_MAX_COUNT)
-                    resetCamera()
-                })
         })
+        const winnerIndexSet = new Set(luckyCardList.value)
+        objects.value.forEach((obj, idx) => {
+            if (obj.element) {
+                obj.element.style.transition = 'opacity 0.6s ease'
+                obj.element.style.opacity = winnerIndexSet.has(idx) ? '1' : '0.32'
+            }
+        })
+        if (!totalLuckyCount) {
+            canOperate.value = true
+            currentStatus.value = LotteryStatus.end
+        }
     }
     // 播放音频，中将卡片越多audio对象越多，声音越大
     function playWinMusic() {
@@ -679,6 +761,14 @@ export function useViewModel() {
         if (!canOperate.value) {
             return
         }
+        const batchPrizeId = currentPrize.value.id
+        const batchPrizeName = currentPrize.value.name
+        const isTemporary = !prizeConfig.prizeConfig.prizeList.some((item: IPrizeConfig) => String(item.id) === String(batchPrizeId))
+        const winnersSnapshot = luckyTargets.value.map(item => ({
+            personId: item.id,
+            name: item.name,
+            uid: item.uid,
+        }))
         const customCount = currentPrize.value.separateCount
         if (customCount && customCount.enable && customCount.countList.length > 0) {
             for (let i = 0; i < customCount.countList.length; i++) {
@@ -696,6 +786,12 @@ export function useViewModel() {
         }
         personConfig.addAlreadyPersonList(luckyTargets.value, currentPrize.value)
         prizeConfig.updatePrizeConfig(currentPrize.value)
+        lotteryRecordStore.addBatch({
+            prizeId: batchPrizeId,
+            prizeName: batchPrizeName,
+            isTemporary,
+            winners: winnersSnapshot,
+        })
         await enterLottery()
     }
     /**
@@ -746,6 +842,7 @@ export function useViewModel() {
                     scale: 1,
                     mod,
                     type: 'change',
+                    ticketMode: ticketMode.value,
                 })
             }
         }, 200)
@@ -784,6 +881,7 @@ export function useViewModel() {
      * @description: 清理资源，避免内存溢出
      */
     function cleanup() {
+        isRolling.value = false
         // 停止所有Tween动画
         TWEEN.removeAll()
 
@@ -853,9 +951,339 @@ export function useViewModel() {
     /**
      * @description: 设置默认人员列表
      */
-    function setDefaultPersonList() {
-        personConfig.setDefaultPersonList()
-        // 刷新页面
+    function refreshCardStyles() {
+        const winnerBySlot = new Map<number, { person: IPersonConfig, order: number }>()
+        luckyCardList.value.forEach((cardIndex, order) => {
+            if (luckyTargets.value[order]) {
+                winnerBySlot.set(cardIndex, { person: luckyTargets.value[order], order })
+            }
+        })
+        objects.value.forEach((obj, idx) => {
+            if (!obj || !obj.element) {
+                return
+            }
+            const luckySlot = currentStatus.value === LotteryStatus.end && winnerBySlot.has(idx)
+            const mod = luckySlot ? 'lucky' : (currentStatus.value === LotteryStatus.init ? 'default' : 'sphere')
+            const person = luckySlot ? winnerBySlot.get(idx)!.person : (tableData.value[idx] || {} as IPersonConfig)
+            let scale = 1
+            if (luckySlot) {
+                scale = useElementPosition(
+                    obj,
+                    rowCount.value,
+                    luckyTargets.value.length,
+                    { width: cardSize.value.width, height: cardSize.value.height },
+                    { width: window.innerWidth, height: window.innerHeight },
+                    winnerBySlot.get(idx)!.order,
+                ).scale
+            }
+            useElementStyle({
+                element: obj.element,
+                person,
+                index: idx,
+                patternList: patternList.value,
+                patternColor: patternColor.value,
+                cardColor: luckySlot ? luckyColor.value : cardColor.value,
+                cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                scale,
+                textSize: textSize.value,
+                mod,
+                ticketMode: ticketMode.value,
+                eggLabel: luckySlot ? (eggCardIndexMap.get(idx) || '') : '',
+            })
+        })
+        render()
+    }
+
+    function toggleUnclaimedMark(personId: number | string) {
+        const strId = String(personId)
+        if (markedUnclaimedIds.value.some(id => String(id) === strId)) {
+            markedUnclaimedIds.value = markedUnclaimedIds.value.filter(id => String(id) !== strId)
+        }
+        else {
+            markedUnclaimedIds.value = [...markedUnclaimedIds.value, personId]
+        }
+    }
+
+    function pickPreviewCandidates(count: number, excludeIds: Array<number | string>): IPersonConfig[] {
+        if (count <= 0) {
+            return []
+        }
+        const basePool = currentPrize.value.isAll ? [...notThisPrizePersonList.value] : [...notPersonList.value]
+        const excludeSet = new Set(excludeIds.map(id => String(id)))
+        const filtered = basePool.filter(p => !excludeSet.has(String(p.id)))
+        if (filtered.length >= count) {
+            return getRandomElements(filtered, count)
+        }
+        return getRandomElements(basePool, Math.min(count, basePool.length))
+    }
+
+    function buildEggMapForList(list: IPersonConfig[]) {
+        const eggByPerson = new Map<number | string, string>()
+        luckyEggs.value = []
+        eggCardIndexMap.clear()
+        for (const person of list) {
+            if (!funEasterEgg.value) {
+                continue
+            }
+            const egg = getTicketEasterEgg(person.uid, true)
+            if (egg.egg) {
+                eggByPerson.set(person.id, egg.label)
+                luckyEggs.value.push({ code: formatTicketCode(person.uid), label: egg.label, text: egg.text })
+            }
+        }
+        return eggByPerson
+    }
+
+    function layoutPreviewWinners(nextWinners: IPersonConfig[]) {
+        canOperate.value = false
+        TWEEN.removeAll()
+
+        const oldCardIndices = [...luckyCardList.value]
+        const newCardIndices: number[] = []
+        nextWinners.forEach((person) => {
+            const ci = selectCard(newCardIndices, tableData.value.length, person.id)
+            newCardIndices.push(ci)
+        })
+        // 先同步更新 luckyCardList，防止 200ms 刷字定时器覆盖中奖卡
+        luckyCardList.value = newCardIndices
+        luckyTargets.value = nextWinners
+        luckyCount.value = nextWinners.length
+
+        const eggByPerson = buildEggMapForList(nextWinners)
+        const newCardSet = new Set(newCardIndices)
+        const windowSize = { width: window.innerWidth, height: window.innerHeight }
+        const total = nextWinners.length
+        let landed = 0
+
+        objects.value.forEach((obj, idx) => {
+            if (!obj || !obj.element) {
+                return
+            }
+            obj.element.style.transition = 'opacity 0.5s ease'
+            obj.element.style.opacity = newCardSet.has(idx) ? '1' : '0.3'
+            if (oldCardIndices.includes(idx) && !newCardSet.has(idx) && targets.sphere[idx]) {
+                const sp = targets.sphere[idx]
+                new TWEEN.Tween(obj.position)
+                    .to({ x: sp.position.x, y: sp.position.y, z: sp.position.z }, 700)
+                    .easing(TWEEN.Easing.Exponential.InOut)
+                    .onStart(() => {
+                        obj.element = useElementStyle({
+                            element: obj.element,
+                            person: tableData.value[idx] || ({} as IPersonConfig),
+                            index: idx,
+                            patternList: patternList.value,
+                            patternColor: patternColor.value,
+                            cardColor: cardColor.value,
+                            cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                            scale: 1,
+                            textSize: textSize.value,
+                            mod: 'sphere',
+                            ticketMode: ticketMode.value,
+                        })
+                    })
+                    .onUpdate(render)
+                    .start()
+            }
+        })
+
+        nextWinners.forEach((person, order) => {
+            const cardIndex = newCardIndices[order]
+            const item = objects.value[cardIndex]
+            if (!item) {
+                landed++
+                return
+            }
+            const { xTable, yTable, scale } = useElementPosition(
+                item,
+                rowCount.value,
+                total,
+                { width: cardSize.value.width, height: cardSize.value.height },
+                windowSize,
+                order,
+            )
+            const delay = order * 45
+            new TWEEN.Tween(item.position)
+                .to({ x: xTable, y: yTable, z: 1000 }, 850)
+                .delay(delay)
+                .easing(TWEEN.Easing.Exponential.InOut)
+                .onStart(() => {
+                    item.element = useElementStyle({
+                        element: item.element,
+                        person,
+                        index: cardIndex,
+                        patternList: patternList.value,
+                        patternColor: patternColor.value,
+                        cardColor: luckyColor.value,
+                        cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                        scale,
+                        textSize: textSize.value,
+                        mod: 'lucky',
+                        ticketMode: ticketMode.value,
+                        eggLabel: eggByPerson.get(person.id) || '',
+                    })
+                    if (eggByPerson.has(person.id)) {
+                        eggCardIndexMap.set(cardIndex, eggByPerson.get(person.id)!)
+                    }
+                    render()
+                })
+                .onUpdate(render)
+                .start()
+                .onComplete(() => {
+                    landed++
+                    if (landed >= total) {
+                        canOperate.value = true
+                        currentStatus.value = LotteryStatus.end
+                        render()
+                    }
+                })
+            new TWEEN.Tween(item.rotation)
+                .to({ x: 0, y: 0, z: 0 }, 700)
+                .delay(delay)
+                .easing(TWEEN.Easing.Exponential.InOut)
+                .onUpdate(render)
+                .start()
+        })
+        confettiFire(0, 2)
+        render()
+        if (!total) {
+            canOperate.value = true
+            currentStatus.value = LotteryStatus.end
+        }
+    }
+
+    function previewReplaceMarked() {
+        if (!markedUnclaimedIds.value.length || !canOperate.value) {
+            return 0
+        }
+        const markedSet = new Set(markedUnclaimedIds.value.map(id => String(id)))
+        const remaining = luckyTargets.value.filter(p => !markedSet.has(String(p.id)))
+        const removedCount = luckyTargets.value.length - remaining.length
+        const excluded = [...remaining.map(p => p.id), ...markedUnclaimedIds.value]
+        const added = pickPreviewCandidates(removedCount, excluded)
+        const next = [...remaining, ...added]
+        markedUnclaimedIds.value = []
+        layoutPreviewWinners(next)
+        toast.open({
+            message: `已将 ${removedCount} 个无人认领券号替换为新的 ${added.length} 个券号，确认无误后点「继续」入库`,
+            type: 'success',
+            position: 'top-right',
+            duration: 5000,
+        })
+        return added.length
+    }
+
+    function previewRemoveMarkedOnly() {
+        if (!markedUnclaimedIds.value.length || !canOperate.value) {
+            return 0
+        }
+        const markedSet = new Set(markedUnclaimedIds.value.map(id => String(id)))
+        const remaining = luckyTargets.value.filter(p => !markedSet.has(String(p.id)))
+        const removedCount = luckyTargets.value.length - remaining.length
+        markedUnclaimedIds.value = []
+        layoutPreviewWinners(remaining)
+        toast.open({
+            message: `已剔除 ${removedCount} 个券号，确认入库后剩余名额可后续再抽`,
+            type: 'success',
+            position: 'top-right',
+            duration: 4500,
+        })
+        return removedCount
+    }
+
+    function previewRedrawAll() {
+        if (!canOperate.value) {
+            return 0
+        }
+        const targetCount = originalBatchCount.value || luckyTargets.value.length
+        const oldIds = luckyTargets.value.map(p => p.id)
+        const next = pickPreviewCandidates(targetCount, oldIds)
+        markedUnclaimedIds.value = []
+        layoutPreviewWinners(next)
+        toast.open({
+            message: `已重新抽取整批 ${next.length} 个券号（原预览券号本次不再参与）`,
+            type: 'success',
+            position: 'top-right',
+            duration: 4500,
+        })
+        return next.length
+    }
+
+    async function runMakeupDrawOnStage(prizeId: number | string, count: number): Promise<boolean> {
+        if (!count || count < 1 || !canOperate.value || currentStatus.value === LotteryStatus.running) {
+            return false
+        }
+        if (currentStatus.value === LotteryStatus.end) {
+            toast.open({
+                message: '当前屏幕还有未确认的预览名单，请先点「继续」入库后再执行补抽',
+                type: 'warning',
+                position: 'top-right',
+                duration: 5000,
+            })
+            return false
+        }
+        const official = prizeConfig.getPrizeConfig.find(p => String(p.id) === String(prizeId))
+        if (official) {
+            prizeConfig.setCurrentPrize(official)
+        }
+        if (currentStatus.value === LotteryStatus.init) {
+            await enterLottery()
+        }
+        objects.value.forEach((obj) => {
+            if (obj?.element) {
+                obj.element.style.opacity = '1'
+            }
+        })
+        startLottery(count)
+        return Number(currentStatus.value) === Number(LotteryStatus.running)
+    }
+
+    function refreshAfterInPlaceUndo() {
+        tableData.value = initTableData({ allPersonList: allPersonList.value, rowCount: rowCount.value })
+        luckyTargets.value = []
+        luckyCardList.value = []
+        eggCardIndexMap.clear()
+        luckyEggs.value = []
+        markedUnclaimedIds.value = []
+        originalBatchCount.value = 0
+        objects.value.forEach((obj, idx) => {
+            if (obj && obj.element && tableData.value[idx]) {
+                obj.element.style.transition = 'opacity 0.4s ease'
+                obj.element.style.opacity = '1'
+                obj.element = useElementStyle({
+                    element: obj.element,
+                    person: tableData.value[idx],
+                    index: idx,
+                    patternList: patternList.value,
+                    patternColor: patternColor.value,
+                    cardColor: cardColor.value,
+                    cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                    scale: 1,
+                    textSize: textSize.value,
+                    mod: currentStatus.value === LotteryStatus.init ? 'default' : 'sphere',
+                    ticketMode: ticketMode.value,
+                })
+            }
+        })
+        resetCamera()
+        render()
+    }
+
+    async function setDefaultPersonList() {
+        const db = new IndexDb('person', ['allPersonList', 'alreadyPersonList'], 1, ['createTime']) as any
+        const now = Date.now()
+        const list = defaultPersonList.map((item: any, idx: number) => ({
+            ...JSON.parse(JSON.stringify(item)),
+            id: uuidv4(),
+            uuid: uuidv4(),
+            avatar: '',
+            createTime: new Date(now + idx).toISOString(),
+            updateTime: new Date(now + idx).toISOString(),
+        }))
+        personConfig.personConfig.allPersonList = list
+        personConfig.personConfig.alreadyPersonList = []
+        await db.dbStore.table('allPersonList').clear()
+        await db.dbStore.table('allPersonList').bulkPut(list)
+        await db.dbStore.table('alreadyPersonList').clear()
         window.location.reload()
     }
     const init = () => {
@@ -908,5 +1336,15 @@ export function useViewModel() {
         isInitialDone,
         titleFont,
         titleFontSyncGlobal,
+        luckyTargets,
+        luckyEggs,
+        refreshCardStyles,
+        markedUnclaimedIds,
+        toggleUnclaimedMark,
+        previewReplaceMarked,
+        previewRemoveMarkedOnly,
+        previewRedrawAll,
+        runMakeupDrawOnStage,
+        refreshAfterInPlaceUndo,
     }
 }

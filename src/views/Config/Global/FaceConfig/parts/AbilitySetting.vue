@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const definiteTime = defineModel<number | null>('definiteTime', { required: true })
 const winMusic = defineModel<boolean>('winMusic', { required: true })
+const ticketMode = defineModel<boolean>('ticketMode', { default: true })
+const funEasterEgg = defineModel<boolean>('funEasterEgg', { default: true })
 </script>
 
 <template>
@@ -37,6 +39,24 @@ const winMusic = defineModel<boolean>('winMusic', { required: true })
       <input
         type="checkbox" :checked="winMusic" class="border-solid checkbox checkbox-secondary border"
         @change="winMusic = !winMusic"
+      >
+    </div>
+    <div class="flex items-center justify-between w-full max-w-xs gap-2 mb-3 form-control">
+      <div class="label">
+        <span class="label-text">券号编码模式（按抽奖券数字抽）</span>
+      </div>
+      <input
+        type="checkbox" :checked="ticketMode" class="border-solid checkbox checkbox-warning border"
+        @change="ticketMode = !ticketMode"
+      >
+    </div>
+    <div class="flex items-center justify-between w-full max-w-xs gap-2 form-control">
+      <div class="label">
+        <span class="label-text">趣味彩蛋（中奖后展示，不影响概率）</span>
+      </div>
+      <input
+        type="checkbox" :checked="funEasterEgg" class="border-solid checkbox checkbox-warning border"
+        @change="funEasterEgg = !funEasterEgg"
       >
     </div>
   </fieldset>

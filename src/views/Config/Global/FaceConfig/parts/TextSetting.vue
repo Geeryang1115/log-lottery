@@ -5,6 +5,8 @@ import SelectFont from '../components/SelectFont.vue'
 const { t } = useI18n()
 const languageList = defineModel<any[]>('languageList')
 const topTitleValue = defineModel<string>('topTitleValue', { default: '' })
+const companyNameValue = defineModel<string>('companyNameValue', { default: '' })
+const annualThemeValue = defineModel<string>('annualThemeValue', { default: '' })
 const languageValue = defineModel<string>('languageValue', { default: 'zh-CN' })
 const textSizeValue = defineModel<number>('textSizeValue')
 const currentFontValue = defineModel<string>('currentFontValue', { default: '', type: String })
@@ -18,6 +20,24 @@ const titleFontSyncGlobalValue = defineModel<boolean>('titleFontSyncGlobalValue'
       {{ t('table.textSetting') }}
     </legend>
     <label class="label">
+      <div class="label">
+        <span class="label-text">{{ t('table.companyName') }}</span>
+      </div>
+    </label>
+    <input
+      v-model="companyNameValue" type="text" :placeholder="t('table.companyName')"
+      class="w-full max-w-xs input input-bordered"
+    >
+    <label class="label mt-2">
+      <div class="label">
+        <span class="label-text">{{ t('table.annualTheme') }}</span>
+      </div>
+    </label>
+    <input
+      v-model="annualThemeValue" type="text" :placeholder="t('table.annualTheme')"
+      class="w-full max-w-xs input input-bordered"
+    >
+    <label class="label mt-2">
       <div class="label">
         <span class="label-text">{{ t('table.title') }}</span>
       </div>

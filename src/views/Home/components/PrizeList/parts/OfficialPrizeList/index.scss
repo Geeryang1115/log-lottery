@@ -113,7 +113,7 @@
     left: 0;
     width: 400%;
     height: 100%;
-    background: linear-gradient(115deg, #4fcf70, #fad648, #a767e5, #12bcfe, #44ce7b);
+    background: linear-gradient(115deg, #B8860B, #FFF3B0, #D4AF37, #8A6508, #F5D061);
     background-size: 25% 100%;
     animation: an-at-keyframe-css-at-rule-that-translates-via-the-transform-property-the-background-by-negative-25-percent-of-its-width-so-that-it-gives-a-nice-border-animation_-We-use-the-translate-property-to-have-a-nice-transition-so-it_s-not-a-jerk-of-a-start-or-stop .75s linear infinite;
     // animation-play-state: paused;
@@ -137,4 +137,42 @@
     to {
         transform: translateX(-25%);
     }
+}
+.prize-panel {
+    background: rgba(14, 12, 7, 0.78);
+    border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.prize-card-item {
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(34, 28, 12, 0.92), rgba(14, 13, 9, 0.94));
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    color: #F5D061;
+}
+
+.prize-name-text {
+    color: #FFF3B0;
+}
+
+.gold-progress {
+    appearance: none;
+    -webkit-appearance: none;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.gold-progress::-webkit-progress-bar {
+    background: rgba(212, 175, 55, 0.14);
+    border-radius: 999px;
+}
+.gold-progress::-webkit-progress-value {
+    background: linear-gradient(90deg, #B8860B, #F5D061);
+    border-radius: 999px;
+}
+.gold-progress::-moz-progress-bar {
+    background: linear-gradient(90deg, #B8860B, #F5D061);
+    border-radius: 999px;
+}
+.current-prize .prize-card-item {
+    border-color: rgba(245, 208, 97, 0.75);
+    background: linear-gradient(135deg, rgba(62, 46, 12, 0.95), rgba(24, 19, 8, 0.96));
 }

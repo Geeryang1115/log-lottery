@@ -1,8 +1,7 @@
 <script setup lang='ts'>
 import type { IPrizeConfig } from '@/types/storeType'
-import { useI18n } from 'vue-i18n'
-
-import defaultPrizeImage from '@/assets/images/龙.png'
+import { ref } from 'vue'
+import defaultPrizeImage from '@/assets/images/prize-1.svg'
 
 defineProps<{
     temporaryPrize: IPrizeConfig
@@ -10,50 +9,84 @@ defineProps<{
     deleteTemporaryPrize: () => void
 }>()
 
-const { t } = useI18n()
+const confirmClose = ref(false)
+let timer: any = null
+
+function onCloseClick(fn: () => void) {
+    if (!confirmClose.value) {
+        confirmClose.value = true
+        clearTimeout(timer)
+        timer = setTimeout(() => confirmClose.value = false, 3000)
+        return
+    }
+    confirmClose.value = false
+    clearTimeout(timer)
+    fn()
+}
 </script>
 
 <template>
-  <div class="h-20 w-72" :class="temporaryPrize.isShow ? 'current-prize' : ''">
-    <div class="relative flex flex-row items-center justify-between w-full h-full shadow-xl card bg-base-100">
-      <div
-        v-if="temporaryPrize.isUsed"
-        class="absolute z-50 w-full h-full bg-gray-800/70 item-mask rounded-xl"
-      />
-      <figure class="w-10 h-10 rounded-xl">
+  <div class="temp-card w-72 rounded-2xl p-3.5 mb-2" :class="{ 'current-prize': temporaryPrize.isShow }">
+    <div class="text-xs text-[#E5C158] tracking-widest mb-2 flex items-center justify-between">
+      <span>✦ 临时抽奖进行中</span>
+      <span v-if="temporaryPrize.isAll" class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px]">可重复</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-amber-500/30 bg-black/50 flex items-center justify-center">
         <ImageSync v-if="temporaryPrize.picture.url" :img-item="temporaryPrize.picture" />
-        <img v-else :src="defaultPrizeImage" alt="Prize" class="object-cover h-full rounded-xl">
-      </figure>
-      <div class="items-center p-0 text-center card-body">
-        <div class="tooltip tooltip-left" :data-tip="temporaryPrize.name">
-          <h2 class="p-0 m-0 overflow-hidden w-28 card-title whitespace-nowrap text-ellipsis">
-            {{ temporaryPrize.name }}
-          </h2>
-        </div>
-        <p class="absolute z-40 p-0 m-0 text-gray-300/80 mt-9">
-          {{ temporaryPrize.isUsedCount }}/{{ temporaryPrize.count }}
-        </p>
+        <img v-else :src="defaultPrizeImage" alt="Prize" class="w-10 h-10 object-contain">
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="font-bold text-[#FFF3B0] truncate text-base">{{ temporaryPrize.name }}</div>
+        <div class="text-xs text-[#E5C158] mt-0.5">已抽 {{ temporaryPrize.isUsedCount }}/{{ temporaryPrize.count }}</div>
         <progress
-          class="w-3/4 h-6 progress bg-[#52545b] progress-primary" :value="temporaryPrize.isUsedCount"
+          class="gold-progress w-full h-2 mt-1.5 bg-[#2B230E]"
+          :value="temporaryPrize.isUsedCount"
           :max="temporaryPrize.count"
         />
       </div>
-      <div class="flex flex-col gap-1 mr-2">
-        <div class="tooltip tooltip-left" :data-tip="t('tooltip.edit')">
-          <div class="cursor-pointer hover:text-blue-400" @click="addTemporaryPrize">
-            <svg-icon name="edit" />
-          </div>
-        </div>
-        <div class="tooltip tooltip-left" :data-tip="t('tooltip.delete')">
-          <div class="cursor-pointer hover:text-blue-400" @click="deleteTemporaryPrize">
-            <svg-icon name="delete" />
-          </div>
-        </div>
-      </div>
+    </div>
+    <div class="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-amber-500/15">
+      <button
+        type="button"
+        class="text-xs px-2.5 py-1 rounded border border-amber-500/35 text-amber-100 hover:bg-amber-500/15 cursor-pointer"
+        title="修改临时奖项名称、人数或单次个数"
+        @click="addTemporaryPrize"
+      >
+        编辑临时奖
+      </button>
+      <button
+        type="button"
+        class="text-xs px-2.5 py-1 rounded border cursor-pointer transition-colors"
+        :class="confirmClose ? 'bg-red-500/30 border-red-400 text-red-100' : 'border-amber-500/25 text-amber-200/75 hover:bg-amber-500/10'"
+        title="结束临时奖并切回正式奖项（已中奖记录保留）"
+        @click="onCloseClick(deleteTemporaryPrize)"
+      >
+        {{ confirmClose ? '再点一次确认移除' : '结束临时奖' }}
+      </button>
     </div>
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+.temp-card {
+    background: linear-gradient(145deg, #2c2109, #121008);
+    border: 1px solid rgba(245, 208, 97, 0.6);
+    box-shadow: 0 0 22px rgba(212, 175, 55, 0.25);
+}
 
+.gold-progress {
+    appearance: none;
+    -webkit-appearance: none;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.gold-progress::-webkit-progress-bar {
+    background: rgba(212, 175, 55, 0.14);
+    border-radius: 999px;
+}
+.gold-progress::-webkit-progress-value {
+    background: linear-gradient(90deg, #B8860B, #F5D061);
+    border-radius: 999px;
+}
 </style>

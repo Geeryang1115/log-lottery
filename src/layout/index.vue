@@ -3,6 +3,8 @@ import { useScroll } from '@vueuse/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CustomModal from '@/components/Dialog/index.vue'
+import TemporaryPrizeDialog from '@/components/TemporaryPrizeDialog/index.vue'
+import MakeupDrawModal from '@/components/MakeupDrawModal/index.vue'
 import { Loading } from '@/components/Loading'
 import ToTop from '@/components/ToTop/index.vue'
 import RightButton from './RightButton/index.vue'
@@ -31,6 +33,8 @@ function scrollToTop() {
     </main>
     <RightButton class="absolute right-0 bottom-1/2" />
     <CustomModal ref="tipDialog" :title="t('dialog.titleTip')" :desc="tipDesc" />
+    <TemporaryPrizeDialog />
+    <MakeupDrawModal />
   </div>
 </template>
 

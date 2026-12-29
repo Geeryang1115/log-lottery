@@ -8,6 +8,9 @@ const { t } = useI18n()
 const {
     resetData,
     topTitleValue,
+    companyNameValue,
+    annualThemeValue,
+    uploadBackground,
     languageValue,
     textSizeValue,
     currentFontValue,
@@ -38,6 +41,8 @@ const {
     importAllConfigData,
     definiteTimeValue,
     isWinMusicValue,
+    ticketModeValue,
+    funEasterEggValue,
 } = useViewModel()
 </script>
 
@@ -50,6 +55,8 @@ const {
       <DataSetting :reset-data="resetData" :export-all-config-data="exportAllConfigData" :import-all-config-data="importAllConfigData" />
       <!-- 文本设置（主标题、语言、文字大小） -->
       <TextSetting
+        v-model:company-name-value="companyNameValue"
+        v-model:annual-theme-value="annualThemeValue"
         v-model:top-title-value="topTitleValue"
         v-model:language-value="languageValue"
         v-model:text-size-value="textSizeValue"
@@ -70,6 +77,7 @@ const {
       />
       <!-- 主题设置（主题、背景图片） -->
       <ThemeSetting
+        :upload-background="uploadBackground"
         v-model:theme-value="themeValue"
         v-model:background-image-value="backgroundImageValue"
         v-model:card-color-value="cardColorValue"
@@ -88,7 +96,7 @@ const {
         :reset-pattern="resetPattern"
       />
       <!-- 功能设置 -->
-      <AbilitySetting v-model:definite-time="definiteTimeValue" v-model:win-music="isWinMusicValue" />
+      <AbilitySetting v-model:definite-time="definiteTimeValue" v-model:win-music="isWinMusicValue" v-model:ticket-mode="ticketModeValue" v-model:fun-easter-egg="funEasterEggValue" />
     </GridWaterfall>
     <!-- </div> -->
   </div>

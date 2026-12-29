@@ -3,10 +3,11 @@ import { useFullscreen } from '@vueuse/core'
 import { useQRCode } from '@vueuse/integrations/useQRCode'
 import { Maximize, Minimize, TabletSmartphone } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
-import { onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import CustomDialog from '@/components/Dialog/index.vue'
+import { useStageDisplay } from '@/hooks/useStageDisplay'
 import useStore from '@/store'
 import { getOriginUrl, getUniqueSignature } from '@/utils/auth'
 import { usePlayMusic } from './usePlayMusic'
@@ -20,13 +21,13 @@ const { isFullscreen, toggle: toggleScreen } = useFullscreen()
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
+const { isBigScreen } = useStageDisplay()
 
 const customDialogRef = ref()
-const settingRef = ref()
-const fullScreenRef = ref()
 const mobileUrl = shallowRef<string>('')
 const qrCodeImg = useQRCode(mobileUrl)
 const visible = ref(true)
+const isHome = computed(() => route.path === '/log-lottery' || route.path === '/log-lottery/home' || route.path === '/')
 
 function enterConfig() {
     router.push('/log-lottery/config')
@@ -41,7 +42,6 @@ async function openMobileQrCode() {
     customDialogRef.value.showDialog()
 }
 function handleSubmit() {
-
 }
 
 watch(() => route, (val) => {
@@ -50,21 +50,14 @@ watch(() => route, (val) => {
         visible.value = false
     }
 }, { immediate: true })
-onMounted(() => {
-    if (!settingRef.value) {
-        return
-    }
-    settingRef.value.addEventListener('mouseenter', () => {
-        fullScreenRef.value.style.display = 'block'
-    })
-    settingRef.value.addEventListener('mouseleave', () => {
-        fullScreenRef.value.style.display = 'none'
-    })
-})
 </script>
 
 <template>
-  <div v-if="visible" ref="settingRef" class="flex flex-col gap-3">
+  <div
+    v-if="visible"
+    class="right-dock flex flex-col gap-2.5 transition-opacity duration-300"
+    :class="{ 'opacity-15 hover:opacity-100': isBigScreen && isHome }"
+  >
     <CustomDialog
       ref="customDialogRef"
       title=""
@@ -78,58 +71,64 @@ onMounted(() => {
         </div>
       </template>
     </CustomDialog>
-    <div ref="fullScreenRef" class="tooltip tooltip-left hidden" @click="toggleScreen">
-      <div
-        v-if="isFullscreen"
-        class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90"
-      >
-        <Minimize />
-      </div>
-      <div
-        v-else
-        class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90"
-      >
-        <Maximize />
-      </div>
-    </div>
-    <div v-if="route.path.includes('/config')" class="tooltip tooltip-left" :data-tip="t('tooltip.toHome')">
-      <div
-        class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90"
-        @click="enterHome"
-      >
+    <div v-if="!isHome" class="tooltip tooltip-left" :data-tip="t('tooltip.toHome')">
+      <div class="dock-btn" @click="enterHome">
         <svg-icon name="home" />
       </div>
     </div>
-    <div v-else class="tooltip tooltip-left" :data-tip="t('tooltip.settingConfiguration')">
-      <div
-        class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90"
-        @click="enterConfig"
-      >
+    <div v-if="isHome" class="tooltip tooltip-left" :data-tip="t('tooltip.settingConfiguration')">
+      <div class="dock-btn" @click="enterConfig">
         <svg-icon name="setting" />
       </div>
     </div>
     <div class="tooltip tooltip-left" :data-tip="currentMusic.item ? `${currentMusic.item.name}\n\r ${t('tooltip.nextSong')}` : t('tooltip.noSongPlay')">
       <div
-        class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90"
-        @click="playMusic(currentMusic.item)" @click.right.prevent="nextPlay"
+        class="dock-btn"
+        @click="playMusic(currentMusic.item)"
+        @click.right.prevent="nextPlay"
       >
         <svg-icon :name="currentMusic.paused ? 'play' : 'pause'" />
       </div>
     </div>
+    <div v-if="!isHome" class="tooltip tooltip-left" :data-tip="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'">
+      <div class="dock-btn" @click="toggleScreen">
+        <Minimize v-if="isFullscreen" class="w-4 h-4" />
+        <Maximize v-else class="w-4 h-4" />
+      </div>
+    </div>
     <div v-if="serverStatus" class="tooltip tooltip-left" data-tip="访问手机端">
-      <div class="flex items-center justify-center w-10 h-10 p-0 m-0 cursor-pointer setting-container bg-slate-500/50 rounded-l-xl hover:bg-slate-500/80 hover:text-blue-400/90" @click="openMobileQrCode">
-        <TabletSmartphone />
+      <div class="dock-btn" @click="openMobileQrCode">
+        <TabletSmartphone class="w-4 h-4" />
       </div>
     </div>
   </div>
 </template>
 
 <style lang='scss' scoped>
-details {
+.dock-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    cursor: pointer;
+    border-radius: 12px 0 0 12px;
+    background: rgba(16, 14, 8, 0.85);
+    border: 1px solid rgba(212, 175, 55, 0.35);
+    border-right: none;
+    color: #F5D061;
+    transition: all 0.2s ease;
 
-    // display: none;
-    summary {
-        display: none;
+    &:hover {
+        background: rgba(58, 44, 12, 0.92);
+        color: #FFF3B0;
+        box-shadow: -4px 0 16px rgba(212, 175, 55, 0.25);
+    }
+
+    :deep(svg) {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
     }
 }
 </style>

@@ -19,7 +19,7 @@ export function initTableData({ allPersonList, rowCount }: { allPersonList: IPer
         tableData = Array.from({ length: totalCount }, () => JSON.parse(JSON.stringify(allPersonList))).flat()
     }
     else {
-        tableData = allPersonList.slice(0, totalCount)
+        tableData = allPersonList.slice(0, totalCount).map(item => ({ ...item }))
     }
     tableData = filterData(tableData.slice(0, totalCount), rowCount)
     return tableData
@@ -74,29 +74,29 @@ export function createSphereVertices({ objectsLength }: { objectsLength: number 
     return resObjects
 }
 
+const GOLD_CONFETTI_COLORS = ['#D4AF37', '#F5D061', '#FFF3B0', '#B8860B', '#FFF8DC']
+
 export function confettiFire(index: number, maxLimit: number) {
     if (index > maxLimit) {
         return
     }
     const duration = 3 * 1000
-    const end = Date.now() + duration;
-    (function frame() {
-        // launch a few confetti from the left edge
+    const end = Date.now() + duration
+    ;(function frame() {
         confetti({
             particleCount: 2,
             angle: 60,
             spread: 55,
             origin: { x: 0 },
+            colors: GOLD_CONFETTI_COLORS,
         })
-        // and launch a few from the right edge
         confetti({
             particleCount: 2,
             angle: 120,
             spread: 55,
             origin: { x: 1 },
+            colors: GOLD_CONFETTI_COLORS,
         })
-        console.log('requestAnimationFrame')
-        // keep going until we are out of time
         if (Date.now() < end) {
             requestAnimationFrame(frame)
         }
@@ -128,6 +128,7 @@ function centerFire(particleRatio: number, opts: any) {
     const count = 200
     confetti({
         origin: { y: 0.7 },
+        colors: GOLD_CONFETTI_COLORS,
         ...opts,
         particleCount: Math.floor(count * particleRatio),
     })

@@ -17,7 +17,7 @@ const prizeShow = defineModel('prizeShow', {
       <div v-show="prizeShow" class="tooltip tooltip-right flex flex-col gap-3" :data-tip="t('tooltip.prizeList')">
         <div class="tooltip tooltip-right" :data-tip="t('tooltip.prizeList')">
           <div
-            class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+            class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-[#16130a]/85 border border-r-0 border-[#D4AF37]/40 text-[#F5D061]"
             @click="prizeShow = !prizeShow"
           >
             <svg-icon name="arrow_left" class="w-full h-full" />
@@ -25,7 +25,7 @@ const prizeShow = defineModel('prizeShow', {
         </div>
         <div class="tooltip tooltip-right" :data-tip="t('tooltip.addActivity')">
           <div
-            class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+            class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-[#16130a]/85 border border-r-0 border-[#D4AF37]/40 text-[#F5D061]"
             @click="addTemporaryPrize"
           >
             <svg-icon name="add" class="w-full h-full" />
@@ -34,7 +34,7 @@ const prizeShow = defineModel('prizeShow', {
       </div>
       <div v-show="!prizeShow" class="tooltip tooltip-right" :data-tip="t('tooltip.prizeList')">
         <div
-          class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-slate-500/50"
+          class="flex items-center w-6 h-8 rounded-r-lg cursor-pointer prize-option bg-[#16130a]/85 border border-r-0 border-[#D4AF37]/40 text-[#F5D061]"
           @click="prizeShow = !prizeShow"
         >
           <svg-icon name="arrow_right" class="w-full h-full" />

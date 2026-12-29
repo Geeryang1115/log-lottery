@@ -1,4 +1,6 @@
+import localforage from 'localforage'
 import { storeToRefs } from 'pinia'
+import { v4 as uuidv4 } from 'uuid'
 import { onMounted, ref, watch } from 'vue'
 import { z as zod } from 'zod'
 import i18n, { languageList } from '@/locales/i18n'
@@ -14,6 +16,8 @@ export function useViewModel() {
     const {
         getGlobalConfig: globalConfigData,
         getTopTitle: topTitle,
+        getCompanyName: companyName,
+        getAnnualTheme: annualTheme,
         getTheme: localTheme,
         getPatterColor: patternColor,
         getPatternList: patternList,
@@ -33,12 +37,16 @@ export function useViewModel() {
         getIsShowAvatar: isShowAvatar,
         getDefiniteTime: definiteTime,
         getWinMusic: isWinMusic,
+        getTicketMode: ticketMode,
+        getFunEasterEgg: funEasterEgg,
     } = storeToRefs(globalConfig)
     const { getAlreadyPersonList: alreadyPersonList, getNotPersonList: notPersonList } = storeToRefs(personConfig)
 
     const isRowCountChange = ref(0) // 0未改变，1改变,2加载中
     const themeValue = ref(localTheme.value.name)
     const topTitleValue = ref(structuredClone(topTitle.value))
+    const companyNameValue = ref(structuredClone(companyName.value))
+    const annualThemeValue = ref(structuredClone(annualTheme.value))
     const cardColorValue = ref(structuredClone(cardColor.value))
     const luckyCardColorValue = ref(structuredClone(luckyCardColor.value))
     const textColorValue = ref(structuredClone(textColor.value))
@@ -55,6 +63,8 @@ export function useViewModel() {
     const titleFontSyncGlobalValue = ref(structuredClone(titleFontSyncGlobal.value))
     const definiteTimeValue = ref(structuredClone(definiteTime.value))
     const isWinMusicValue = ref(structuredClone(isWinMusic.value))
+    const ticketModeValue = ref(structuredClone(ticketMode.value))
+    const funEasterEggValue = ref(structuredClone(funEasterEgg.value))
     const formData = ref({
         rowCount: rowCountValue,
     })
@@ -149,6 +159,12 @@ export function useViewModel() {
     watch(topTitleValue, (val) => {
         globalConfig.setTopTitle(val)
     })
+    watch(companyNameValue, (val) => {
+        globalConfig.setCompanyName(val)
+    })
+    watch(annualThemeValue, (val) => {
+        globalConfig.setAnnualTheme(val)
+    })
     watch(themeValue, (val: any) => {
         globalConfig.setTheme({ name: val })
         themeChange(val)
@@ -199,14 +215,37 @@ export function useViewModel() {
     watch(isWinMusicValue, () => {
         globalConfig.setIsPlayWinMusic(isWinMusicValue.value)
     })
+    watch(ticketModeValue, (val) => {
+        globalConfig.setTicketMode(Boolean(val))
+    })
+    watch(funEasterEggValue, (val) => {
+        globalConfig.setFunEasterEgg(Boolean(val))
+    })
     watch(textSizeValue, (val: number) => {
         globalConfig.setTextSize(val)
     })
+    const imageDbStore = localforage.createInstance({
+        name: 'imgStore',
+    })
+    async function uploadBackground(file: File) {
+        if (!file || !file.type.startsWith('image/')) {
+            return
+        }
+        const uniqueId = uuidv4()
+        await imageDbStore.setItem(uniqueId, { data: file, fileName: file.name })
+        const newImage = { id: uniqueId, name: file.name, url: 'Storage' }
+        globalConfig.addImage(newImage)
+        backgroundImageValue.value = newImage
+        globalConfig.setBackground(newImage)
+    }
     onMounted(() => {
     })
     return {
         resetData,
         topTitleValue,
+        companyNameValue,
+        annualThemeValue,
+        uploadBackground,
         languageValue,
         textSizeValue,
         currentFontValue,
@@ -237,5 +276,7 @@ export function useViewModel() {
         importAllConfigData,
         definiteTimeValue,
         isWinMusicValue,
+        ticketModeValue,
+        funEasterEggValue,
     }
 }

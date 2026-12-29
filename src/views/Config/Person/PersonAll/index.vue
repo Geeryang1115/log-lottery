@@ -6,6 +6,7 @@ import DaiysuiTable from '@/components/DaiysuiTable/index.vue'
 import CustomDialog from '@/components/Dialog/index.vue'
 import CustomDrawer from '@/components/Drawer/index.vue'
 import PageHeader from '@/components/PageHeader/index.vue'
+import TicketGenerator from '@/components/TicketGenerator/index.vue'
 import SinglePersonContent from './components/SinglePerson.vue'
 import { useViewModel } from './useViewModel'
 
@@ -13,6 +14,7 @@ const resetDataDialogRef = ref()
 const delAllDataDialogRef = ref()
 const exportInputFileRef = ref()
 const addOnePersonDrawerRef = ref()
+const ticketGeneratorRef = ref()
 const {
     resetData,
     deleteAll,
@@ -55,7 +57,10 @@ const limitType = '.xlsx,.xls'
   <div class="min-w-1000px">
     <PageHeader :title="t('viewTitle.personManagement')">
       <template #buttons>
-        <div class="flex gap-3">
+        <div class="flex flex-wrap gap-3">
+          <button class="btn btn-warning btn-sm" @click="ticketGeneratorRef?.showDialog()">
+            券号生成
+          </button>
           <button class="btn btn-error btn-sm" @click="delAllDataDialogRef.showDialog()">
             {{ t('button.allDelete') }}
           </button>
@@ -99,6 +104,7 @@ const limitType = '.xlsx,.xls'
       </template>
     </PageHeader>
 
+    <TicketGenerator ref="ticketGeneratorRef" />
     <DaiysuiTable :table-columns="tableColumnList" :data="allPersonList" />
   </div>
 </template>

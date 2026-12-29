@@ -1,0 +1,113 @@
+import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
+import type { DrawBatchRecord } from '@/store/lotteryRecord'
+import { describe, expect, it } from 'vitest'
+import { defaultPrizeList } from '@/store/data'
+import { buildTicketPersons } from '@/utils/ticketAlias'
+import { computeLotteryStats, findTicketsByCode } from '@/utils/stats'
+import { buildSegmentsForBatch, getFirstUnusedOfficialPrize } from '@/hooks/useTemporaryLottery'
+
+describe('temporary prize segment helper', () => {
+    it('splits total into draw batches summing to total and distributes used count', () => {
+        const segs = buildSegmentsForBatch(10, 3, 4)
+        expect(segs.map(s => s.count)).toEqual([3, 3, 3, 1])
+        expect(segs.map(s => s.isUsedCount)).toEqual([3, 1, 0, 0])
+        expect(segs.reduce((s, x) => s + x.isUsedCount, 0)).toBe(4)
+
+        const exact = buildSegmentsForBatch(6, 3, 0)
+        expect(exact.map(s => s.count)).toEqual([3, 3])
+    })
+
+    it('finds next unused official prize correctly', () => {
+        const prizes = JSON.parse(JSON.stringify(defaultPrizeList)) as IPrizeConfig[]
+        prizes[0].isUsedCount = 40
+        prizes[0].isUsed = true
+        expect(getFirstUnusedOfficialPrize(prizes)?.name).toBe('二等奖')
+        expect(getFirstUnusedOfficialPrize([])).toBeNull()
+    })
+})
+
+describe('computeLotteryStats & ticket lookup', () => {
+    it('counts unique winners vs total win times and keeps historical temp prizes', () => {
+        const all = buildTicketPersons({ startNo: 1, endNo: 120, padLength: 3 })
+        const official = JSON.parse(JSON.stringify(defaultPrizeList)) as IPrizeConfig[]
+
+        // 10 人中了三等奖
+        for (let i = 0; i < 10; i++) {
+            all[i].isWin = true
+            all[i].prizeId.push('001')
+            all[i].prizeName.push('三等奖')
+            all[i].prizeTime.push('2027-01-01 10:00:00')
+        }
+        official[0].isUsedCount = 10
+
+        // 4 人中了临时奖（其中前 2 人重复中过三等奖，isAll=true 场景）
+        for (let i = 0; i < 4; i++) {
+            const p = all[i + 8]
+            p.isWin = true
+            p.prizeId.push('TEMP_99')
+            p.prizeName.push('嘉宾红包奖')
+            p.prizeTime.push('2027-01-01 10:30:00')
+        }
+
+        const tempActive: IPrizeConfig = {
+            ...JSON.parse(JSON.stringify(official[0])),
+            id: 'TEMP_99',
+            name: '嘉宾红包奖',
+            count: 6,
+            isUsedCount: 4,
+            isAll: true,
+            isShow: true,
+            separateCount: { enable: true, countList: [{ id: '0', count: 3, isUsedCount: 3 }, { id: '1', count: 3, isUsedCount: 1 }] },
+        }
+        const records: DrawBatchRecord[] = [
+            { id: 'r2', prizeId: 'TEMP_99', prizeName: '嘉宾红包奖', time: '2027-01-01 10:30:00', isTemporary: true, winners: [], revoked: false },
+            { id: 'r1', prizeId: '001', prizeName: '三等奖', time: '2027-01-01 10:00:00', isTemporary: false, winners: [], revoked: false },
+        ]
+
+        const stats = computeLotteryStats(all, official, tempActive, records)
+        expect(stats.summary.totalTickets).toBe(120)
+        expect(stats.summary.wonTickets).toBe(12) // 12 个独立券号中奖
+        expect(stats.summary.totalWinTimes).toBe(14) // 但一共中出 14 人次
+        expect(stats.summary.unwonTickets).toBe(108)
+        expect(stats.summary.activeBatches).toBe(2)
+
+        const officialRow = stats.prizeRows.find(r => r.id === '001')!
+        expect(officialRow.usedCount).toBe(10)
+        expect(officialRow.remainCount).toBe(30)
+
+        const tempRow = stats.prizeRows.find(r => String(r.id) === 'TEMP_99')!
+        expect(tempRow.isTemp).toBe(true)
+        expect(tempRow.status).toBe('running')
+        expect(tempRow.usedCount).toBe(4)
+        expect(tempRow.eligibleRemaining).toBe(120 - 4) // isAll=true 只排除已中本临时奖的 4 人
+
+        // 临时奖结束并从舞台移除后，历史记录仍然统计出来
+        const closedTemp: IPrizeConfig = { ...tempActive, isShow: false }
+        const statsAfterClose = computeLotteryStats(all, official, closedTemp, records)
+        const historyRow = statsAfterClose.prizeRows.find(r => r.status === 'history')!
+        expect(historyRow.name).toBe('嘉宾红包奖')
+        expect(historyRow.usedCount).toBe(4)
+
+        // 券号核验查询
+        const targetCode = all[8].uid
+        const found = findTicketsByCode(all, targetCode)
+        expect(found[0].uid).toBe(targetCode)
+        expect(found[0].prizeName).toEqual(['三等奖', '嘉宾红包奖'])
+    })
+
+    it('flags insufficient remaining ticket pool', () => {
+        const all = buildTicketPersons({ startNo: 1, endNo: 20, padLength: 3 })
+        for (let i = 0; i < 18; i++) {
+            all[i].isWin = true
+            all[i].prizeId.push('001')
+            all[i].prizeName.push('三等奖')
+        }
+        const official = JSON.parse(JSON.stringify(defaultPrizeList)) as IPrizeConfig[]
+        official[0].isUsedCount = 18
+        const stats = computeLotteryStats(all, official, { id: '' } as IPrizeConfig, [])
+        const row = stats.prizeRows.find(r => r.id === '001')!
+        expect(row.remainCount).toBe(22)
+        expect(row.eligibleRemaining).toBe(2)
+        expect(row.poolEnough).toBe(false)
+    })
+})

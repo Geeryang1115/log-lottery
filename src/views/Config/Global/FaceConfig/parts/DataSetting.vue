@@ -1,6 +1,7 @@
 <script setup lang='ts'>
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import UploadJsonModal from '../components/UploadDialog.vue'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 defineProps<Props>()
 
 const { t } = useI18n()
+const router = useRouter()
 const resetDataDialogRef = ref()
 const uploadVisible = ref(false)
 </script>
@@ -47,9 +49,12 @@ const uploadVisible = ref(false)
       <div class="">
         <div class="label flex flex-col justify-start items-start">
           <span class="label-text text-left">{{ t('table.resetAllData') }}</span>
-          <div class="help">
+          <div class="help flex flex-col items-start gap-2">
             <button class="btn btn-sm btn-primary" @click="resetDataDialogRef.showModal()">
               {{ t('button.resetAllData') }}
+            </button>
+            <button class="btn btn-sm btn-outline btn-warning" @click="router.push('/log-lottery/config/data-manage')">
+              抽奖记录撤销 / 完整数据备份
             </button>
           </div>
         </div>

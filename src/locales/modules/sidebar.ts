@@ -8,6 +8,7 @@ export const sidebarEn = {
     imagesManagement: 'Images Management',
     musicManagement: 'Music Management',
     operatingInstructions: 'Operating Instructions',
+    dataBackup: 'Data & Backup',
     server: 'Server',
 }
 
@@ -21,6 +22,7 @@ export const sidebarZhCn = {
     imagesManagement: '图片管理',
     musicManagement: '音乐管理',
     operatingInstructions: '操作说明',
+    dataBackup: '数据与备份',
     server: '服务器',
 }
 

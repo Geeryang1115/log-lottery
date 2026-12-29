@@ -19,6 +19,9 @@ const { t } = useI18n()
           <button class="btn btn-info btn-sm" @click="addPrize">
             {{ t('button.add') }}
           </button>
+          <button class="btn btn-warning btn-sm" title="三等奖40（10个一抽）/ 二等奖20（10个一抽）/ 一等奖3 / 特等奖1" @click="resetDefault">
+            标准四档(40/20/3/1)
+          </button>
           <button class="btn btn-info btn-sm" @click="resetDefault">
             {{ t('button.resetDefault') }}
           </button>

@@ -46,8 +46,8 @@ export function tableColumns(props: IColumnsProps) {
             label: i18n.global.t('data.operation'),
             actions: [
                 {
-                    label: i18n.global.t('data.removePerson'),
-                    type: 'btn-info',
+                    label: i18n.global.t('data.revokeLatestPrize'),
+                    type: 'btn-warning',
                     onClick: (row: IPersonConfig) => {
                         props.handleDeletePerson(row)
                     },
