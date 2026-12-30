@@ -4,8 +4,10 @@ import { cloneDeep } from 'lodash-es'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useToast } from 'vue-toast-notification'
+import { buildSegmentsForBatch } from '@/hooks/useTemporaryLottery'
 import i18n from '@/locales/i18n'
 import useStore from '@/store'
+import { sunshinePrizeImage } from '@/store/data'
 import { applyPrizeBatchSize, getPrizeBatchSize } from '@/utils/prizeBatch'
 
 export function usePrizeConfig() {
@@ -25,27 +27,20 @@ export function usePrizeConfig() {
     const unwonCount = computed(() => personConfig.getAllPersonList.filter(p => !p.isWin).length)
 
     function changeBatchSize(item: IPrizeConfig, size: number) {
-        if (item.isUniversal) {
-            return
-        }
         applyPrizeBatchSize(item, size)
     }
 
     function changePrizeStatus(item: IPrizeConfig) {
         item.isUsed ? item.isUsedCount = 0 : item.isUsedCount = item.count
         item.isUsed = !item.isUsed
-        if (!item.isUniversal) {
-            applyPrizeBatchSize(item, getPrizeBatchSize(item))
-        }
+        applyPrizeBatchSize(item, getPrizeBatchSize(item))
     }
 
     function changePrizePerson(item: IPrizeConfig) {
         if (prizeList.value.some(p => p.id === item.id)) {
             item.isUsedCount = item.isUsed ? item.count : Math.min(item.isUsedCount, item.count)
             item.isUsed = item.isUsedCount >= item.count && item.count > 0
-            if (!item.isUniversal) {
-                applyPrizeBatchSize(item, getPrizeBatchSize(item))
-            }
+            applyPrizeBatchSize(item, getPrizeBatchSize(item))
         }
     }
 
@@ -73,29 +68,26 @@ export function usePrizeConfig() {
             name = `${baseName}${seq++}`
         }
         const maxSort = prizeList.value.reduce((m, p) => Math.max(m, Number(p.sort) || 0), 0)
+        const count = Math.max(1, unwonCount.value)
         prizeList.value.push({
             id: `sunshine-${Date.now()}`,
             name,
             sort: maxSort + 1,
             isAll: false,
             isUniversal: true,
-            count: Math.max(1, unwonCount.value),
+            count,
             isUsedCount: 0,
-            picture: {
-                id: '',
-                name: '',
-                url: '',
-            },
+            picture: { ...sunshinePrizeImage },
             separateCount: {
-                enable: false,
-                countList: [],
+                enable: true,
+                countList: buildSegmentsForBatch(count, count),
             },
-            desc: '剩余未中奖券号全部中奖',
+            desc: '阳光普照奖（默认未中奖者全员，人数可调）',
             isShow: true,
             isUsed: false,
             frequency: 1,
         })
-        toast.success('已添加阳光普照奖，排在奖项列表最后抽取')
+        toast.success('已添加阳光普照奖，排在奖项列表最后抽取，可修改抽奖人数')
     }
     function addPrize() {
         const defaultPrizeCOnfig: IPrizeConfig = {
@@ -132,6 +124,9 @@ export function usePrizeConfig() {
         toast.success(i18n.global.t('error.success'))
     }
     onMounted(() => {
+        if (!localImageList.value.some(img => img.id === sunshinePrizeImage.id || img.name === sunshinePrizeImage.name)) {
+            globalConfig.addImage({ ...sunshinePrizeImage })
+        }
         getImageDbStore()
     })
     watch(() => prizeList.value, (val: IPrizeConfig[]) => {

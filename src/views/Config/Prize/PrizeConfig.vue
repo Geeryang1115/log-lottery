@@ -25,7 +25,7 @@ function onBatchInputChange(item: any, e: Event) {
           <button class="btn btn-info btn-sm" @click="addPrize">
             {{ t('button.add') }}
           </button>
-          <button class="btn btn-success btn-sm" title="自动抽取所有剩余未中奖的券号，通常放在最后压轴抽取" @click="addUniversalPrize">
+          <button class="btn btn-success btn-sm" title="默认抽取全部剩余未中奖券号（抽奖人数可自行修改），通常放在最后压轴抽取" @click="addUniversalPrize">
             增加阳光普照奖
           </button>
           <button class="btn btn-warning btn-sm" title="三等奖40（10个一抽）/ 二等奖20（10个一抽）/ 一等奖3 / 特等奖1" @click="resetDefault">
@@ -87,17 +87,15 @@ function onBatchInputChange(item: any, e: Event) {
           <div class="label">
             <span class="label-text">{{ t('table.numberParticipants') }}</span>
           </div>
-          <template v-if="!item.isUniversal">
-            <input
-              v-model="item.count" type="number" :placeholder="t('placeHolder.winnerCount')" class="w-full max-w-xs p-0 m-0 input-sm input input-bordered"
-              @change="changePrizePerson(item)"
-            >
-            <div class="tooltip tooltip-bottom w-full" :data-tip="`${t('table.isDone') + item.isUsedCount}/${item.count}`">
-              <progress class="progress w-full" :value="item.isUsedCount" :max="item.count" />
-            </div>
-          </template>
-          <div v-else class="text-xs leading-6 text-success">
-            自动抽取全部剩余未中奖者（当前 {{ unwonCount }} 人）
+          <input
+            v-model="item.count" type="number" min="1" :placeholder="t('placeHolder.winnerCount')" class="w-full max-w-xs p-0 m-0 input-sm input input-bordered"
+            @change="changePrizePerson(item)"
+          >
+          <div class="tooltip tooltip-bottom w-full" :data-tip="`${t('table.isDone') + item.isUsedCount}/${item.count}`">
+            <progress class="progress w-full" :value="item.isUsedCount" :max="item.count" />
+          </div>
+          <div v-if="item.isUniversal" class="mt-1 text-xs text-success">
+            默认填当前未中奖人数（{{ unwonCount }} 人），可自行修改
           </div>
         </label>
         <label class="flex items-center w-1/2 max-w-xs gap-2 form-control">
@@ -129,7 +127,7 @@ function onBatchInputChange(item: any, e: Event) {
             />
           </div>
 
-          <div v-if="!item.isUniversal" class="space-y-1.5" @click.stop>
+          <div class="space-y-1.5" @click.stop>
             <div class="flex flex-wrap items-center gap-1.5">
               <input
                 type="number"
@@ -183,9 +181,6 @@ function onBatchInputChange(item: any, e: Event) {
                 />
               </li>
             </ul>
-          </div>
-          <div v-else class="text-xs leading-6 text-success">
-            每次抽完剩余未中奖券号（人太多时自动分批展示）
           </div>
         </div>
         <label class="w-full max-w-xs form-control">

@@ -29,15 +29,13 @@ export function describePrizeBatches(prize: IPrizeConfig): string {
     return `末批 ${list[list.length - 1].count} 个 · 共 ${list.length} 批`
 }
 
-export function resolveUniversalBatch(poolSize: number, usedCount: number, tableLength: number) {
-    const safeUsed = Math.max(0, usedCount || 0)
+export function resolveUniversalBatch(poolSize: number, batchTarget: number, tableLength: number) {
     if (poolSize <= 0) {
-        return { luckyCount: 0, totalCount: safeUsed, empty: true }
+        return { luckyCount: 0, empty: true }
     }
     const maxStageBatch = Math.max(1, Math.min(60, tableLength - 1))
     return {
-        luckyCount: Math.min(poolSize, maxStageBatch),
-        totalCount: safeUsed + poolSize,
+        luckyCount: Math.min(Math.max(1, batchTarget), maxStageBatch, poolSize),
         empty: false,
     }
 }

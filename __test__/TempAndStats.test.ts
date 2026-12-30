@@ -21,11 +21,12 @@ describe('prize batch editing & universal prize plan', () => {
         expect(getPrizeBatchSize(prize)).toBe(40)
     })
 
-    it('plans universal draws to take all remaining pool with safe stage batch cap', () => {
-        expect(resolveUniversalBatch(36, 0, 119)).toEqual({ luckyCount: 36, totalCount: 36, empty: false })
-        expect(resolveUniversalBatch(150, 0, 119)).toEqual({ luckyCount: 60, totalCount: 150, empty: false })
-        expect(resolveUniversalBatch(0, 80, 119)).toEqual({ luckyCount: 0, totalCount: 80, empty: true })
-        expect(resolveUniversalBatch(50, 0, 30).luckyCount).toBeLessThan(30)
+    it('plans universal draws using configured batch size with safe stage cap', () => {
+        expect(resolveUniversalBatch(80, 36, 119)).toEqual({ luckyCount: 36, empty: false })
+        expect(resolveUniversalBatch(150, 200, 119)).toEqual({ luckyCount: 60, empty: false })
+        expect(resolveUniversalBatch(50, 80, 119)).toEqual({ luckyCount: 50, empty: false })
+        expect(resolveUniversalBatch(0, 80, 119)).toEqual({ luckyCount: 0, empty: true })
+        expect(resolveUniversalBatch(50, 80, 30).luckyCount).toBeLessThan(30)
     })
 })
 

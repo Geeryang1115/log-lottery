@@ -525,13 +525,23 @@ export function useViewModel() {
         personPool.value = currentPrize.value.isAll ? [...notThisPrizePersonList.value] : [...notPersonList.value]
         let leftover = 0
         if (currentPrize.value.isUniversal) {
-            const plan = resolveUniversalBatch(personPool.value.length, currentPrize.value.isUsedCount, tableData.value.length)
+            let batchTarget = currentPrize.value.count - currentPrize.value.isUsedCount
+            const customCount = currentPrize.value.separateCount
+            if (customCount && customCount.enable && customCount.countList.length > 0) {
+                for (let i = 0; i < customCount.countList.length; i++) {
+                    if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
+                        batchTarget = customCount.countList[i].count - customCount.countList[i].isUsedCount
+                        break
+                    }
+                }
+            }
+            const plan = resolveUniversalBatch(personPool.value.length, batchTarget, tableData.value.length)
             if (plan.empty) {
-                currentPrize.value.count = plan.totalCount
+                currentPrize.value.count = currentPrize.value.isUsedCount
                 currentPrize.value.isUsed = true
                 prizeConfig.updatePrizeConfig(currentPrize.value)
                 toast.open({
-                    message: '没有可参与阳光普照的券号，阳光普照奖已结束',
+                    message: '可参与阳光普照的券号已全部抽完',
                     type: 'warning',
                     position: 'top-right',
                     duration: 6000,
@@ -539,8 +549,10 @@ export function useViewModel() {
                 return
             }
             luckyCount.value = plan.luckyCount
-            currentPrize.value.count = plan.totalCount
-            leftover = plan.luckyCount
+            if (typeof overrideCount === 'number' && overrideCount > 0) {
+                luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length, Math.max(1, Math.min(60, tableData.value.length - 1)))
+            }
+            leftover = luckyCount.value
         }
         else {
             const requiredPoolCount = typeof overrideCount === 'number' && overrideCount > 0

@@ -7,6 +7,13 @@ import prize2Img from '@/assets/images/prize-2.svg'
 import prize3Img from '@/assets/images/prize-3.svg'
 import prize4Img from '@/assets/images/prize-4.svg'
 import prize5Img from '@/assets/images/prize-5.svg'
+import prizeSunshineImg from '@/assets/images/prize-sunshine.svg'
+
+export const sunshinePrizeImage = {
+    id: 'sunshine',
+    name: '阳光普照',
+    url: prizeSunshineImg,
+}
 type IPersonConfigWithoutUuid = Omit<IPersonConfig, 'uuid'>
 export const defaultPersonList = <IPersonConfigWithoutUuid[]>
     [
@@ -203,6 +210,7 @@ export const defaultTemporaryPrize = <IPrizeConfig>{
 }
 
 export const defaultImageList = [
+    sunshinePrizeImage,
     {
         id: '4',
         name: '三等奖',
