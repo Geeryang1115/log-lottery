@@ -66,19 +66,26 @@ export function useElementStyle(props: IUseElementStyle) {
     const uidText = hasUid ? formatTicketCode(person.uid) : ''
 
     if (ticketMode) {
-        const len = uidText ? uidText.length : 3
-        const lenFactor = len <= 4 ? 1 : Math.max(0.45, 4 / len)
-        const numSize = cardSize.height * scale * (mod === 'lucky' ? 0.27 : 0.25) * lenFactor
+        const len = Math.max(1, uidText ? uidText.length : 3)
+        const cardW = cardSize.width * scale
+        const cardH = cardSize.height * scale
+        const letterSpacingEm = 0.03
+        // 粗体数字单字宽约 0.64em，按卡片可用内宽反推字号，保证 4 位及以上号码在任意缩放下都不被裁切
+        const maxTextW = cardW - Math.max(8, cardW * 0.12)
+        const numSizeByWidth = maxTextW / (0.64 * len + letterSpacingEm * Math.max(0, len - 1))
+        const numSize = Math.min(cardH * (mod === 'lucky' ? 0.27 : 0.25), numSizeByWidth)
         codeChild.style.display = 'block'
         codeChild.style.top = '15%'
         codeChild.style.left = '0'
         codeChild.style.right = '0'
         codeChild.style.width = '100%'
+        codeChild.style.padding = '0'
         codeChild.style.textAlign = 'center'
         codeChild.style.fontSize = `${numSize}px`
         codeChild.style.fontWeight = '800'
         codeChild.style.lineHeight = '1.2'
-        codeChild.style.letterSpacing = '2px'
+        codeChild.style.letterSpacing = `${numSize * letterSpacingEm}px`
+        codeChild.style.whiteSpace = 'nowrap'
         codeChild.style.color = mod === 'lucky' ? '#FFF8DC' : '#FFE9A6'
         codeChild.style.textShadow = mod === 'lucky'
             ? '0 0 22px rgba(245, 208, 97, 1), 0 2px 6px rgba(0,0,0,0.9)'
@@ -111,10 +118,11 @@ export function useElementStyle(props: IUseElementStyle) {
     }
     else {
         codeChild.style.display = 'block'
-        codeChild.style.top = '10px'
+        codeChild.style.top = `${10 * scale}px`
         codeChild.style.left = 'auto'
-        codeChild.style.right = '20px'
+        codeChild.style.right = `${20 * scale}px`
         codeChild.style.width = 'auto'
+        codeChild.style.padding = '0'
         codeChild.style.textAlign = 'right'
         codeChild.style.fontSize = `${textSize * scale * 0.5}px`
         codeChild.style.fontWeight = '600'
@@ -125,7 +133,7 @@ export function useElementStyle(props: IUseElementStyle) {
             codeChild.textContent = person.uid
         }
 
-        nameChild.style.top = '40px'
+        nameChild.style.top = `${40 * scale}px`
         nameChild.style.fontSize = `${textSize * scale * 0.78}px`
         nameChild.style.lineHeight = `${textSize * scale * 3}px`
         nameChild.style.fontWeight = 'bold'
@@ -138,7 +146,7 @@ export function useElementStyle(props: IUseElementStyle) {
             nameChild.textContent = person.name
         }
 
-        detailChild.style.bottom = '15px'
+        detailChild.style.bottom = `${15 * scale}px`
         detailChild.style.fontSize = `${textSize * scale * 0.5}px`
         detailChild.style.lineHeight = 'normal'
         detailChild.style.color = mod === 'lucky' ? 'rgba(255, 228, 150, 0.85)' : 'rgba(218, 198, 140, 0.72)'
@@ -348,14 +356,22 @@ const cardRule: CardRule = {
 /**
  * @description 设置抽中卡片的位置
  */
-function createRuleForCount(count: number) {
-    // 动态生成规则：行数在 3-5 之间，尽可能均匀分配
-    const len = Math.min(5, Math.max(3, Math.ceil(count / 10)))
-    const base = Math.floor(count / len)
-    let rem = count % len
-    const rule = Array.from({ length: len }).fill(0).map(() => base + (rem > 0 ? (rem--, 1) : 0))
-    const scale = Math.max(0.9, 1.2 - (len - 3) * 0.1)
-    return { maxLine: Math.min(10, Math.ceil(count / len)), scale, rule, length: len }
+function createRuleForCount(count: number, bandAspect = 2.2) {
+    // 大批次按展示区宽高比决定列数并均匀分配行，避免固定行数把卡片压得过小
+    const total = Math.max(1, count)
+    const cols = Math.max(1, Math.min(total, Math.round(Math.sqrt(total * bandAspect * 1.35))))
+    const rows = Math.max(1, Math.ceil(total / cols))
+    const base = Math.floor(total / rows)
+    let rem = total % rows
+    const rule = Array.from({ length: rows }).fill(0).map(() => base + (rem > 0 ? (rem--, 1) : 0))
+    return { maxLine: Math.max(...rule), scale: 1.2, rule, length: rows }
+}
+
+export interface WinnerSafeInsets {
+    top?: number
+    bottom?: number
+    left?: number
+    right?: number
 }
 
 // 与 useViewModel 中相机初始/复位 z 值及中奖卡落点 z 值保持一致
@@ -368,13 +384,27 @@ export function getRevealPxPerWorld(windowSize: { width: number, height: number 
     return fovPx / (REVEAL_CAMERA_Z - REVEAL_CARD_Z)
 }
 
-export function getWinnerSafeBand(windowSize: { width: number, height: number }) {
-    // 顶部避开揭晓横幅与券号调整条，底部避开操作按钮，中间区域作为中奖卡片展示区
-    const topSafePx = Math.max(336, Math.round(windowSize.height * 0.26))
-    const bottomSafePx = windowSize.height - 118
+export function getWinnerSafeBand(windowSize: { width: number, height: number }, insets?: WinnerSafeInsets) {
+    // 顶部避开揭晓横幅与券号调整条，底部避开「本轮抽取/已抽」胶囊与操作按钮，左右避开侧栏
+    let topSafePx = insets?.top ?? Math.max(230, Math.round(windowSize.height * 0.24))
+    let bottomSafePx = windowSize.height - (insets?.bottom ?? 170)
+    const minBandH = Math.min(180, windowSize.height * 0.3)
+    if (bottomSafePx - topSafePx < minBandH) {
+        const mid = (topSafePx + bottomSafePx) / 2
+        topSafePx = Math.max(8, mid - minBandH / 2)
+        bottomSafePx = Math.min(windowSize.height - 8, mid + minBandH / 2)
+    }
+    let leftSafePx = insets?.left ?? 24
+    let rightSafePx = insets?.right ?? 24
+    if (leftSafePx + rightSafePx > windowSize.width - 120) {
+        leftSafePx = 24
+        rightSafePx = 24
+    }
+    const bandWidthPx = Math.max(120, windowSize.width - leftSafePx - rightSafePx)
+    const centerScreenX = leftSafePx + (windowSize.width - leftSafePx - rightSafePx) / 2
     const centerScreenY = (topSafePx + bottomSafePx) / 2
-    const heightPx = Math.max(180, bottomSafePx - topSafePx)
-    return { topSafePx, bottomSafePx, centerScreenY, heightPx }
+    const heightPx = Math.max(120, bottomSafePx - topSafePx)
+    return { topSafePx, bottomSafePx, leftSafePx, rightSafePx, centerScreenX, bandWidthPx, centerScreenY, heightPx }
 }
 
 export function useElementPosition(
@@ -384,27 +414,29 @@ export function useElementPosition(
     cardSize: { width: number, height: number },
     windowSize: { width: number, height: number },
     cardIndex: number,
+    safeInsets?: WinnerSafeInsets,
 ): {
     xTable: number
     yTable: number
     scale: number
 } {
-    const ruleObj = cardRule[totalCount] ?? createRuleForCount(totalCount)
+    const pxPerWorld = getRevealPxPerWorld(windowSize)
+    const { centerScreenX, centerScreenY, heightPx: bandHeightPx, bandWidthPx } = getWinnerSafeBand(windowSize, safeInsets)
+    const maxBandWidthPx = bandWidthPx * 0.96
+    const bandAspect = bandHeightPx > 0 ? maxBandWidthPx / bandHeightPx : 2.2
+
+    const ruleObj = cardRule[totalCount] ?? createRuleForCount(totalCount, bandAspect)
     const rowsRule = ruleObj.rule.length > 0 ? ruleObj.rule : [Math.max(1, totalCount)]
     const rowsCount = rowsRule.length
     const maxCols = Math.max(...rowsRule)
-    const pxPerWorld = getRevealPxPerWorld(windowSize)
-
-    const { centerScreenY, heightPx: bandHeightPx } = getWinnerSafeBand(windowSize)
-    const maxBandWidthPx = Math.min(windowSize.width * 0.78, 1900)
 
     const vGapRatio = 1.14
     const hGapRatio = 1.18
     const unitGridScreenH = ((rowsCount - 1) * vGapRatio + 1) * cardSize.height * pxPerWorld
-    const unitGridScreenW = maxCols * hGapRatio * cardSize.width * pxPerWorld
+    const unitGridScreenW = ((maxCols - 1) * hGapRatio + 1) * cardSize.width * pxPerWorld
     const sByHeight = unitGridScreenH > 0 ? bandHeightPx / unitGridScreenH : ruleObj.scale
     const sByWidth = unitGridScreenW > 0 ? maxBandWidthPx / unitGridScreenW : ruleObj.scale
-    const scale = Math.max(0.3, Math.min(ruleObj.scale, sByHeight, sByWidth))
+    const scale = Math.max(0.04, Math.min(ruleObj.scale, sByHeight, sByWidth))
 
     const cardScreenW = cardSize.width * scale * pxPerWorld
     const cardScreenH = cardSize.height * scale * pxPerWorld
@@ -426,7 +458,7 @@ export function useElementPosition(
 
     // 行号 0 位于最上方（屏幕 Y 更小），世界坐标 y 向上为正故 yTable 更大
     const screenY = centerScreenY + (currentRow - (rowsCount - 1) / 2) * verticalSpacingScreen
-    const screenX = windowSize.width / 2 + (cardIndexInRow - (cardsInCurrentRow - 1) / 2) * horizontalSpacingScreen
+    const screenX = centerScreenX + (cardIndexInRow - (cardsInCurrentRow - 1) / 2) * horizontalSpacingScreen
 
     const xTable = (screenX - windowSize.width / 2) / pxPerWorld
     const yTable = (windowSize.height / 2 - screenY) / pxPerWorld

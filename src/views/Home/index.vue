@@ -79,6 +79,7 @@ watch(pendingMakeup, () => tryConsumeMakeup())
 <template>
   <div class="relative w-screen h-screen overflow-hidden home-stage">
     <div
+      data-stage-top-overlay
       class="absolute left-0 right-0 z-30 flex flex-col items-center pointer-events-none"
       :class="isBigScreen ? 'top-2' : 'top-1'"
     >
@@ -201,7 +202,7 @@ watch(pendingMakeup, () => tryConsumeMakeup())
 
     <StarsBackground :home-background="homeBackground" />
 
-    <PrizeList v-if="!isBigScreen" class="absolute left-0 top-36 z-30" />
+    <PrizeList v-if="!isBigScreen" data-stage-prize-list class="absolute left-0 top-36 z-30" />
 
     <!-- 大屏模式右上角极简工具条 -->
     <div v-if="isBigScreen" class="fixed right-5 top-5 z-50 flex gap-2 opacity-25 hover:opacity-100 transition-opacity duration-300">

@@ -1,12 +1,13 @@
 import type { Material, Object3D } from 'three'
 import type { TargetType } from './type'
+import type { WinnerSafeInsets } from '@/hooks/useElement'
 import type { IPersonConfig, IPrizeConfig } from '@/types/storeType'
 import * as TWEEN from '@tweenjs/tween.js'
 import { storeToRefs } from 'pinia'
 import { PerspectiveCamera, Scene } from 'three'
 import { CSS3DObject, CSS3DRenderer } from 'three-css3d'
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js'
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import { useToast } from 'vue-toast-notification'
 import dongSound from '@/assets/audio/end.mp3'
@@ -53,6 +54,7 @@ export function useViewModel() {
         getWinMusic: isPlayWinMusic,
         getTicketMode: ticketMode,
         getFunEasterEgg: funEasterEgg,
+        getIsShowAdjustPanel: isShowAdjustPanel,
     } = storeToRefs(globalConfig)
     // three初始值
     const ballRotationY = ref(0)
@@ -191,8 +193,138 @@ export function useViewModel() {
         const sphereVertices = createSphereVertices({ objectsLength: objects.value.length })
         targets.sphere = sphereVertices
         window.addEventListener('resize', onWindowResize, false)
+        setupStageOverlayObserver()
         transform(targets.table, 1000)
         render()
+    }
+
+    function getStageSafeInsets(): WinnerSafeInsets {
+        const width = window.innerWidth
+        const height = window.innerHeight
+        const stageRoot = (containerRef.value?.closest('.home-stage') as HTMLElement | null) || document.body
+
+        const fallbackTop = isShowAdjustPanel.value
+            ? Math.max(420, Math.round(height * 0.42))
+            : Math.max(230, Math.round(height * 0.24))
+        let top = fallbackTop
+        const banner = stageRoot.querySelector('.reveal-banner') as HTMLElement | null
+        if (banner) {
+            const rect = banner.getBoundingClientRect()
+            if (rect.height > 0) {
+                top = Math.ceil(rect.bottom) + 20
+            }
+        }
+
+        let bottom = 170
+        const menuEl = (containerRef.value?.querySelector('.stage-menu') as HTMLElement | null)
+            || (stageRoot.querySelector('.stage-menu') as HTMLElement | null)
+        if (menuEl) {
+            const rect = menuEl.getBoundingClientRect()
+            if (rect.height > 0) {
+                bottom = Math.min(Math.round(height * 0.45), Math.max(110, Math.ceil(height - rect.top) + 22))
+            }
+        }
+
+        let left = 24
+        const prizeListEl = stageRoot.querySelector('[data-stage-prize-list]') as HTMLElement | null
+        if (prizeListEl) {
+            const rect = prizeListEl.getBoundingClientRect()
+            if (rect.width > 0 && rect.right < width * 0.35) {
+                left = Math.ceil(rect.right) + 16
+            }
+        }
+
+        return { top, bottom, left, right: 24 }
+    }
+
+    function relayoutLuckyCards() {
+        if (currentStatus.value !== LotteryStatus.end || !scene.value || !objects.value.length) {
+            return
+        }
+        if (!luckyTargets.value.length || !luckyCardList.value.length) {
+            return
+        }
+        const windowSize = { width: window.innerWidth, height: window.innerHeight }
+        const safeInsets = getStageSafeInsets()
+        luckyCardList.value.forEach((cardIndex, order) => {
+            const obj = objects.value[cardIndex]
+            const person = luckyTargets.value[order]
+            if (!obj || !person || !obj.element) {
+                return
+            }
+            const { xTable, yTable, scale } = useElementPosition(
+                obj,
+                rowCount.value,
+                luckyTargets.value.length,
+                { width: cardSize.value.width, height: cardSize.value.height },
+                windowSize,
+                order,
+                safeInsets,
+            )
+            obj.position.set(xTable, yTable, 1000)
+            obj.rotation.set(0, 0, 0)
+            obj.element = useElementStyle({
+                element: obj.element,
+                person,
+                index: cardIndex,
+                patternList: patternList.value,
+                patternColor: patternColor.value,
+                cardColor: luckyColor.value,
+                cardSize: { width: cardSize.value.width, height: cardSize.value.height },
+                scale,
+                textSize: textSize.value,
+                mod: 'lucky',
+                ticketMode: ticketMode.value,
+                eggLabel: eggCardIndexMap.get(cardIndex) || '',
+            })
+        })
+        render()
+    }
+
+    let stageOverlayObserver: ResizeObserver | null = null
+    let relayoutRafId: number | null = null
+    let relayoutTimer: ReturnType<typeof setTimeout> | null = null
+
+    function scheduleRelayoutLuckyCards() {
+        if (relayoutRafId !== null) {
+            cancelAnimationFrame(relayoutRafId)
+        }
+        relayoutRafId = requestAnimationFrame(() => {
+            relayoutRafId = null
+            relayoutLuckyCards()
+        })
+    }
+
+    function setupStageOverlayObserver() {
+        if (typeof ResizeObserver === 'undefined') {
+            return
+        }
+        stageOverlayObserver?.disconnect()
+        stageOverlayObserver = new ResizeObserver(() => scheduleRelayoutLuckyCards())
+        nextTick(() => {
+            const stageRoot = containerRef.value?.closest('.home-stage') as HTMLElement | null
+            if (!stageRoot || !stageOverlayObserver) {
+                return
+            }
+            stageRoot.querySelectorAll('[data-stage-top-overlay], .stage-menu, [data-stage-prize-list]').forEach(el => stageOverlayObserver!.observe(el))
+        })
+        watch(currentStatus, (status) => {
+            if (status !== LotteryStatus.end) {
+                return
+            }
+            nextTick(() => {
+                const stageRoot = containerRef.value?.closest('.home-stage') as HTMLElement | null
+                const banner = stageRoot?.querySelector('.reveal-banner')
+                if (stageOverlayObserver && banner) {
+                    stageOverlayObserver.observe(banner)
+                }
+                scheduleRelayoutLuckyCards()
+                if (relayoutTimer) {
+                    clearTimeout(relayoutTimer)
+                }
+                relayoutTimer = setTimeout(() => relayoutLuckyCards(), 700)
+            })
+        })
     }
     function render() {
         if (renderer.value) {
@@ -271,6 +403,7 @@ export function useViewModel() {
 
         renderer.value.setSize(window.innerWidth, window.innerHeight)
         render()
+        scheduleRelayoutLuckyCards()
     }
 
     /**
@@ -487,8 +620,9 @@ export function useViewModel() {
         }
         if (patternList.value.length) {
             for (let i = 0; i < patternList.value.length; i++) {
-                if (i < rowCount.value * 7) {
-                    objects.value[patternList.value[i] - 1].element.style.backgroundColor = rgba(cardColor.value, Math.random() * 0.5 + 0.25)
+                const cardNo = patternList.value[i]
+                if (cardNo >= 1 && cardNo <= objects.value.length) {
+                    objects.value[cardNo - 1].element.style.backgroundColor = rgba(cardColor.value, Math.random() * 0.5 + 0.25)
                 }
             }
         }
@@ -542,7 +676,7 @@ export function useViewModel() {
             }
             luckyCount.value = plan.luckyCount
             if (typeof overrideCount === 'number' && overrideCount > 0) {
-                luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length, Math.max(1, Math.min(60, tableData.value.length - 1)))
+                luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length, Math.max(1, tableData.value.length))
             }
             leftover = luckyCount.value
         }
@@ -662,8 +796,9 @@ export function useViewModel() {
                 { width: cardSize.value.width, height: cardSize.value.height },
                 windowSize,
                 index,
+                getStageSafeInsets(),
             )
-            const delay = index * 90
+            const delay = index * (totalLuckyCount > 40 ? 30 : 90)
             new TWEEN.Tween(item.position)
                 .to({
                     x: xTable,
@@ -959,6 +1094,16 @@ export function useViewModel() {
             controls.value.removeEventListener('change')
             controls.value.dispose()
         }
+        stageOverlayObserver?.disconnect()
+        stageOverlayObserver = null
+        if (relayoutRafId !== null) {
+            cancelAnimationFrame(relayoutRafId)
+            relayoutRafId = null
+        }
+        if (relayoutTimer) {
+            clearTimeout(relayoutTimer)
+            relayoutTimer = null
+        }
         //   移除所有事件监听
         window.removeEventListener('resize', onWindowResize)
         scene.value = null
@@ -985,14 +1130,17 @@ export function useViewModel() {
             const person = luckySlot ? winnerBySlot.get(idx)!.person : (cardPersons.value[idx] || tableData.value[idx] || {} as IPersonConfig)
             let scale = 1
             if (luckySlot) {
-                scale = useElementPosition(
+                const pos = useElementPosition(
                     obj,
                     rowCount.value,
                     luckyTargets.value.length,
                     { width: cardSize.value.width, height: cardSize.value.height },
                     { width: window.innerWidth, height: window.innerHeight },
                     winnerBySlot.get(idx)!.order,
-                ).scale
+                    getStageSafeInsets(),
+                )
+                scale = pos.scale
+                obj.position.set(pos.xTable, pos.yTable, 1000)
             }
             useElementStyle({
                 element: obj.element,
@@ -1118,6 +1266,7 @@ export function useViewModel() {
                 { width: cardSize.value.width, height: cardSize.value.height },
                 windowSize,
                 order,
+                getStageSafeInsets(),
             )
             const delay = order * 45
             new TWEEN.Tween(item.position)

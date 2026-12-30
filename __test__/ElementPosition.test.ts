@@ -64,4 +64,63 @@ describe('winner card safe-area centering', () => {
     expect(topEdge).toBeGreaterThanOrEqual(band.topSafePx - 1)
     expect(bottomEdge).toBeLessThanOrEqual(band.bottomSafePx + 1)
   })
+
+  it('respects measured UI insets and avoids bottom batch pill and left prize list', async () => {
+    const { getRevealPxPerWorld, getWinnerSafeBand } = await import('@/hooks/useElement')
+    const windowSize = { width: 1811, height: 1036 }
+    const insets = { top: 260, bottom: 180, left: 300, right: 24 }
+    for (const total of [10, 30, 60, 120]) {
+      const positions = Array.from({ length: total }, (_, i) =>
+        useElementPosition({} as any, 17, total, cardSize, windowSize, i, insets))
+      const pxPerWorld = getRevealPxPerWorld(windowSize)
+      const band = getWinnerSafeBand(windowSize, insets)
+      const scales = positions.map(p => p.scale)
+      const halfH = (cardSize.height * Math.max(...scales) * pxPerWorld) / 2
+      const halfW = (cardSize.width * Math.max(...scales) * pxPerWorld) / 2
+      const topEdge = windowSize.height / 2 - Math.max(...positions.map(p => p.yTable)) * pxPerWorld - halfH
+      const bottomEdge = windowSize.height / 2 - Math.min(...positions.map(p => p.yTable)) * pxPerWorld + halfH
+      const leftEdge = windowSize.width / 2 + Math.min(...positions.map(p => p.xTable)) * pxPerWorld - halfW
+      const rightEdge = windowSize.width / 2 + Math.max(...positions.map(p => p.xTable)) * pxPerWorld + halfW
+      expect(topEdge).toBeGreaterThanOrEqual(band.topSafePx - 1)
+      expect(bottomEdge).toBeLessThanOrEqual(band.bottomSafePx + 1)
+      expect(bottomEdge).toBeLessThanOrEqual(windowSize.height - insets.bottom + 1)
+      expect(leftEdge).toBeGreaterThanOrEqual(insets.left - 1)
+      expect(rightEdge).toBeLessThanOrEqual(windowSize.width - insets.right + 1)
+    }
+  })
+
+  it('keeps 4-digit and longer ticket codes inside card width at small scales', async () => {
+    const { useElementStyle } = await import('@/hooks/useElement')
+    for (const code of ['0136', '01234', '1234567']) {
+      for (const scale of [1.8, 1, 0.5, 0.25, 0.15]) {
+        const makeChild = () => ({ style: {} as any, textContent: '', innerHTML: '' })
+        const element: any = {
+          style: {} as any,
+          className: '',
+          classList: { add() {} },
+          children: [makeChild(), makeChild(), makeChild(), { tagName: 'DIV' }],
+        }
+        useElementStyle({
+          element,
+          person: { uid: code, name: '千载难逢', identity: '好运' } as any,
+          index: 0,
+          patternList: [],
+          patternColor: '#A88224',
+          cardColor: '#F5D061',
+          cardSize,
+          scale,
+          textSize: 30,
+          mod: 'lucky',
+          ticketMode: true,
+        })
+        const fontSize = Number.parseFloat(element.children[0].style.fontSize)
+        const letterSpacing = Number.parseFloat(element.children[0].style.letterSpacing)
+        const estWidth = code.length * (fontSize * 0.62) + (code.length - 1) * letterSpacing
+        const cardWidthPx = cardSize.width * scale
+        expect(estWidth).toBeLessThanOrEqual(cardWidthPx - 4)
+        expect(Number.isFinite(fontSize)).toBe(true)
+        expect(fontSize).toBeGreaterThan(0)
+      }
+    }
+  })
 })
