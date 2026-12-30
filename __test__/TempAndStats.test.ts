@@ -6,6 +6,30 @@ import { buildTicketPersons } from '@/utils/ticketAlias'
 import { computeLotteryStats, findTicketsByCode } from '@/utils/stats'
 import { buildSegmentsForBatch, getFirstUnusedOfficialPrize } from '@/hooks/useTemporaryLottery'
 import { applyPrizeBatchSize, describePrizeBatches, getNextDrawCount, getPrizeBatchSize, resolveUniversalBatch } from '@/utils/prizeBatch'
+import { filterExcludedPersons, isTicketExcluded } from '@/utils/ticketExclude'
+
+describe('ticket exclusion rules hard guard', () => {
+    it('distinguishes exact code exclusion from contains-digit exclusion', () => {
+        expect(isTicketExcluded('004', ['4'], [])).toBe(true)
+        expect(isTicketExcluded('14', ['4'], [])).toBe(false)
+        expect(isTicketExcluded('14', [], ['4'])).toBe(true)
+        expect(isTicketExcluded('004', [], ['4'])).toBe(true)
+        expect(isTicketExcluded('12', [], ['4'])).toBe(false)
+    })
+
+    it('filters residual excluded tickets out of stats and pool metrics', () => {
+        const unfiltered200 = buildTicketPersons({ startNo: 1, endNo: 200, padLength: 3 })
+        const poolFiltered = filterExcludedPersons(unfiltered200, [], ['4'])
+        expect(poolFiltered.length).toBe(162)
+        expect(poolFiltered.every(p => !p.uid.includes('4'))).toBe(true)
+
+        const prizes = JSON.parse(JSON.stringify(defaultPrizeList)) as IPrizeConfig[]
+        const stats = computeLotteryStats(unfiltered200, prizes, { id: '' } as IPrizeConfig, [], { excludeDigits: ['4'] })
+        expect(stats.summary.totalTickets).toBe(162)
+        expect(stats.summary.unwonTickets).toBe(162)
+        expect(stats.prizeRows[0].eligibleRemaining).toBe(162)
+    })
+})
 
 describe('prize batch editing & universal prize plan', () => {
     it('rebuilds batch sizes while preserving already-drawn progress', () => {

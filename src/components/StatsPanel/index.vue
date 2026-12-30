@@ -27,6 +27,7 @@ const stats = computed(() => computeLotteryStats(
     prizeList.value,
     temporaryPrize.value,
     recordStore.records,
+    personConfig.excludeRules,
 ))
 
 const query = ref('')
@@ -69,7 +70,7 @@ function handleExport() {
         toast.open({ message: '当前暂无人员/券号数据，请先导入或生成券号名单', type: 'warning', position: 'top-right' })
         return
     }
-    exportStatsExcel(stats.value, allPersons.value)
+    exportStatsExcel(stats.value, allPersons.value, personConfig.excludeRules)
     toast.open({ message: '统计报表 Excel 已导出（含概览、奖项统计、中奖明细、未中奖券号 4 个工作表）', type: 'success', position: 'top-right' })
 }
 </script>

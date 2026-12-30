@@ -3,6 +3,7 @@ import type { DrawBatchRecord } from '@/store/lotteryRecord'
 import dayjs from 'dayjs'
 import * as XLSX from 'xlsx'
 import { formatTicketCode } from '@/utils/ticketAlias'
+import { filterExcludedPersons, isTicketExcluded } from '@/utils/ticketExclude'
 
 export type PrizeStatus = 'done' | 'running' | 'notStarted' | 'history'
 
@@ -54,12 +55,16 @@ export function computeLotteryStats(
     prizeList: IPrizeConfig[],
     temporaryPrize: IPrizeConfig,
     records: DrawBatchRecord[],
+    excludeRules?: { excludeCodes?: string[], excludeDigits?: string[] },
 ): LotteryStatsResult {
-    const totalTickets = allPersons.length
-    const wonTickets = allPersons.filter(p => p.isWin).length
-    const unwonTickets = allPersons.filter(p => !p.isWin).length
+    const excludeCodes = excludeRules?.excludeCodes || []
+    const excludeDigits = excludeRules?.excludeDigits || []
+    const effectivePersons = filterExcludedPersons(allPersons, excludeCodes, excludeDigits)
+    const totalTickets = effectivePersons.length
+    const wonTickets = effectivePersons.filter(p => p.isWin).length
+    const unwonTickets = effectivePersons.filter(p => !p.isWin).length
     const winRate = totalTickets > 0 ? Math.round((wonTickets * 1000) / totalTickets) / 10 : 0
-    const totalWinTimes = allPersons.reduce((sum, p) => sum + (p.prizeId?.length || 0), 0)
+    const totalWinTimes = effectivePersons.reduce((sum, p) => sum + (p.prizeId?.length || 0), 0)
     const activeBatches = records.filter(r => !r.revoked).length
     const revokedBatches = records.filter(r => r.revoked).length
     const lastDrawTime = records.find(r => !r.revoked)?.time || records[0]?.time || '—'
@@ -73,7 +78,7 @@ export function computeLotteryStats(
         const remainCount = Math.max(0, totalCount - usedCount)
         const isAll = Boolean(p.isAll)
         const eligibleRemaining = isAll
-            ? allPersons.filter(person => !(person.prizeId || []).some(id => String(id) === String(p.id))).length
+            ? effectivePersons.filter(person => !(person.prizeId || []).some(id => String(id) === String(p.id))).length
             : unwonTickets
         const status: PrizeStatus = p.isUsed || (totalCount > 0 && usedCount >= totalCount)
             ? 'done'
@@ -100,7 +105,7 @@ export function computeLotteryStats(
         const tempCount = temporaryPrize.isUsedCount || countPrizeOccurrences(allPersons, temporaryPrize.id)
         const isAll = Boolean(temporaryPrize.isAll)
         const eligibleRemaining = isAll
-            ? allPersons.filter(person => !(person.prizeId || []).some(id => String(id) === String(temporaryPrize.id))).length
+            ? effectivePersons.filter(person => !(person.prizeId || []).some(id => String(id) === String(temporaryPrize.id))).length
             : unwonTickets
         const totalCount = temporaryPrize.count || 0
         const remainCount = Math.max(0, totalCount - tempCount)
@@ -212,7 +217,7 @@ export function findTicketsByCode(allPersons: IPersonConfig[], query: string): I
     return matched.slice(0, 60)
 }
 
-export function exportStatsExcel(stats: LotteryStatsResult, allPersons: IPersonConfig[]) {
+export function exportStatsExcel(stats: LotteryStatsResult, allPersons: IPersonConfig[], excludeRules?: { excludeCodes?: string[], excludeDigits?: string[] }) {
     const wb = XLSX.utils.book_new()
 
     const summaryRows = [
@@ -266,7 +271,7 @@ export function exportStatsExcel(stats: LotteryStatsResult, allPersons: IPersonC
     const detailWs = XLSX.utils.json_to_sheet(detailRows)
     XLSX.utils.book_append_sheet(wb, detailWs, '中奖券号明细')
 
-    const unwonRows = allPersons.filter(p => !p.isWin).map(p => ({
+    const unwonRows = allPersons.filter(p => !p.isWin && !isTicketExcluded(p.uid, excludeRules?.excludeCodes || [], excludeRules?.excludeDigits || [])).map(p => ({
         券号: formatTicketCode(p.uid),
         附名: p.name || '',
         称号: p.identity || '',

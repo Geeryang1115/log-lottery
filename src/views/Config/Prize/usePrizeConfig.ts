@@ -9,6 +9,7 @@ import i18n from '@/locales/i18n'
 import useStore from '@/store'
 import { sunshinePrizeImage } from '@/store/data'
 import { applyPrizeBatchSize, getPrizeBatchSize } from '@/utils/prizeBatch'
+import { isTicketExcluded } from '@/utils/ticketExclude'
 
 export function usePrizeConfig() {
     const toast = useToast()
@@ -24,7 +25,10 @@ export function usePrizeConfig() {
     const imgList = ref<any[]>([])
 
     const prizeList = ref(cloneDeep(localPrizeList.value))
-    const unwonCount = computed(() => personConfig.getAllPersonList.filter(p => !p.isWin).length)
+    const unwonCount = computed(() => {
+        const { excludeCodes, excludeDigits } = personConfig.excludeRules || { excludeCodes: [], excludeDigits: [] }
+        return personConfig.getAllPersonList.filter(p => !p.isWin && !isTicketExcluded(p.uid, excludeCodes, excludeDigits)).length
+    })
 
     function changeBatchSize(item: IPrizeConfig, size: number) {
         applyPrizeBatchSize(item, size)

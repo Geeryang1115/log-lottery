@@ -1,5 +1,6 @@
 import type { IPersonConfig } from '@/types/storeType'
 import { v4 as uuidv4 } from 'uuid'
+import { isTicketExcluded } from './ticketExclude'
 
 export const ALIAS_POOL = [
     '鸿运锦鲤', '天选之子', '福气满满', '金蟾送宝', '欧气爆棚', '财运亨通', '吉星高照', '乘风破浪',
@@ -118,14 +119,12 @@ export interface BuildTicketOptions {
 
 export function buildTicketPersons(options: BuildTicketOptions): IPersonConfig[] {
     const { startNo, endNo, padLength = 0, excludeCodes = [], excludeDigits = [], aliasMode = 'alias' } = options
-    const excludeSet = new Set(excludeCodes.map(c => formatTicketCode(c).replace(/^0+/, '') || '0'))
-    const excludeDigitList = excludeDigits.map(d => d.trim()).filter(Boolean)
     const list: IPersonConfig[] = []
     const baseTime = Date.now()
 
     for (let n = startNo; n <= endNo; n++) {
         const rawCode = String(n)
-        if (excludeSet.has(rawCode) || excludeDigitList.some(d => rawCode.includes(d))) {
+        if (isTicketExcluded(rawCode, excludeCodes, excludeDigits)) {
             continue
         }
         const code = padLength > 0 ? rawCode.padStart(padLength, '0') : rawCode

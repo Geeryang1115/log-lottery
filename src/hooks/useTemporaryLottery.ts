@@ -2,6 +2,7 @@ import type { IPrizeConfig, Separate } from '@/types/storeType'
 import { computed, ref } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import useStore from '@/store'
+import { isTicketExcluded } from '@/utils/ticketExclude'
 
 function createBlankDraft(): IPrizeConfig {
     return {
@@ -67,10 +68,11 @@ export function useTemporaryLottery() {
 
     function getTempEligiblePool(draft: { id: number | string, isAll: boolean }): number {
         const all = personConfig.getAllPersonList
+        const { excludeCodes, excludeDigits } = personConfig.excludeRules || { excludeCodes: [], excludeDigits: [] }
         if (draft.isAll) {
-            return all.filter(p => !(p.prizeId || []).some(id => String(id) === String(draft.id))).length
+            return all.filter(p => !(p.prizeId || []).some(id => String(id) === String(draft.id)) && !isTicketExcluded(p.uid, excludeCodes, excludeDigits)).length
         }
-        return all.filter(p => !p.isWin).length
+        return all.filter(p => !p.isWin && !isTicketExcluded(p.uid, excludeCodes, excludeDigits)).length
     }
 
     function openTempDialog() {

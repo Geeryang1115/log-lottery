@@ -10,6 +10,7 @@ import { useStatsOverlay } from '@/hooks/useStatsOverlay'
 import { useTemporaryLottery } from '@/hooks/useTemporaryLottery'
 import useStore from '@/store'
 import { getNextDrawCount } from '@/utils/prizeBatch'
+import { isTicketExcluded } from '@/utils/ticketExclude'
 import HeaderTitle from './components/HeaderTitle/index.vue'
 import OptionButton from './components/OptionsButton/index.vue'
 import PrizeList from './components/PrizeList/index.vue'
@@ -31,10 +32,11 @@ const eligiblePoolSize = computed(() => {
     if (!currentPrize.value) {
         return 0
     }
+    const { excludeCodes, excludeDigits } = personConfig.excludeRules || { excludeCodes: [], excludeDigits: [] }
     if (currentPrize.value.isAll) {
-        return allPersons.value.filter(p => !(p.prizeId || []).some(id => String(id) === String(currentPrize.value.id))).length
+        return allPersons.value.filter(p => !(p.prizeId || []).some(id => String(id) === String(currentPrize.value.id)) && !isTicketExcluded(p.uid, excludeCodes, excludeDigits)).length
     }
-    return allPersons.value.filter(p => !p.isWin).length
+    return allPersons.value.filter(p => !p.isWin && !isTicketExcluded(p.uid, excludeCodes, excludeDigits)).length
 })
 const nextBatchCount = computed(() => getNextDrawCount(currentPrize.value, eligiblePoolSize.value, tableData.value.length || 119))
 const { isFullscreen, isBigScreen, toggleFullScreenMode, toggleBigScreen, exitBigScreen, bindStageHotkeys } = useStageDisplay()

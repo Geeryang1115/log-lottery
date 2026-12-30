@@ -5,8 +5,9 @@ import useStore from '@/store'
 import { useLotteryRecordStore } from '@/store/lotteryRecord'
 import { IndexDb } from '@/utils/dexie'
 import { buildTicketPersons } from '@/utils/ticketAlias'
+import { filterExcludedPersons } from '@/utils/ticketExclude'
 
-const { globalConfig, prizeConfig } = useStore()
+const { globalConfig, prizeConfig, personConfig } = useStore()
 const recordStore = useLotteryRecordStore()
 const toast = useToast()
 
@@ -70,6 +71,8 @@ const previewList = computed(() => {
 
 function showDialog() {
     errorMsg.value = ''
+    excludeText.value = (personConfig.excludeRules?.excludeCodes || []).join(', ')
+    excludeDigitText.value = (personConfig.excludeRules?.excludeDigits || []).join(', ')
     dialogRef.value?.showModal()
 }
 
@@ -85,19 +88,25 @@ async function handleGenerate() {
     submitting.value = true
     errorMsg.value = ''
     try {
-        const list = buildTicketPersons({
+        const excludeCodes = excludeList.value
+        const digits = excludeDigits.value
+        personConfig.setTicketExcludeRules(excludeCodes, digits)
+        const generated = buildTicketPersons({
             startNo: validation.value.start,
             endNo: validation.value.end,
             padLength: validation.value.pad,
-            excludeCodes: excludeList.value,
-            excludeDigits: excludeDigits.value,
+            excludeCodes,
+            excludeDigits: digits,
             aliasMode: aliasMode.value,
         })
+        const deduped = Array.from(new Map(filterExcludedPersons(generated, excludeCodes, digits).map(p => [p.uid, p])).values())
 
         const db = new IndexDb('person', ['allPersonList', 'alreadyPersonList'], 1, ['createTime']) as any
         await db.dbStore.table('allPersonList').clear()
-        await db.dbStore.table('allPersonList').bulkPut(list)
+        await db.dbStore.table('allPersonList').bulkPut(deduped)
         await db.dbStore.table('alreadyPersonList').clear()
+        personConfig.personConfig.allPersonList = deduped
+        personConfig.personConfig.alreadyPersonList = []
 
         if (resetPrizeProgress.value) {
             const pStore = prizeConfig.prizeConfig
@@ -120,7 +129,7 @@ async function handleGenerate() {
         recordStore.clearRecords()
 
         closeDialog()
-        toast.open({ message: `已生成 ${list.length} 个抽奖券编码，即将刷新舞台`, type: 'success', position: 'top-right' })
+        toast.open({ message: `已生成 ${deduped.length} 个抽奖券编码（已应用排除规则），即将刷新舞台`, type: 'success', position: 'top-right' })
         setTimeout(() => window.location.reload(), 450)
     }
     catch (err: any) {
@@ -156,7 +165,7 @@ defineExpose({ showDialog })
       </div>
 
       <label class="form-control mt-3 block">
-        <span class="label-text text-xs text-amber-200 mb-1">排除号码（选填，逗号分隔，如作废券）</span>
+        <span class="label-text text-xs text-amber-200 mb-1">精确排除指定号码（选填，只排除完整号码本身，如作废券 13, 44）</span>
         <input v-model="excludeText" type="text" placeholder="如：13, 44, 250" class="input input-bordered input-sm w-full bg-black/40 border-[#D4AF37]/40 text-amber-100">
       </label>
 

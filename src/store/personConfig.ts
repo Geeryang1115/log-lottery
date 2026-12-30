@@ -4,6 +4,7 @@ import { defineStore } from 'pinia'
 import { v4 as uuidv4 } from 'uuid'
 import { computed, ref, toRaw } from 'vue'
 import { IndexDb } from '@/utils/dexie'
+import { isTicketExcluded, loadExcludeRules, normalizeExcludeRules, TICKET_EXCLUDE_STORAGE_KEY } from '@/utils/ticketExclude'
 import { defaultPersonList } from './data'
 import { usePrizeConfig } from './prizeConfig'
 
@@ -23,6 +24,27 @@ export const usePersonConfig = defineStore('person', () => {
         personConfig.value.alreadyPersonList = data
     })
 
+    // 券号排除规则（持久化到 localStorage 并跨标签页同步，抽选候选池强制过滤）
+    const excludeRules = ref(loadExcludeRules())
+    function setTicketExcludeRules(excludeCodes: string[], excludeDigits: string[]) {
+        excludeRules.value = normalizeExcludeRules({ excludeCodes, excludeDigits })
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(TICKET_EXCLUDE_STORAGE_KEY, JSON.stringify(excludeRules.value))
+            }
+        }
+        catch {
+            // ignore storage errors
+        }
+    }
+    if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (e) => {
+            if (e.key === TICKET_EXCLUDE_STORAGE_KEY) {
+                excludeRules.value = loadExcludeRules()
+            }
+        })
+    }
+
     // NOTE: getter
     // 获取全部配置
     const getPersonConfig = computed(() => personConfig.value)
@@ -31,8 +53,9 @@ export const usePersonConfig = defineStore('person', () => {
     // 获取未获此奖的人员名单
     const getNotThisPrizePersonList = computed(() => {
         const currentPrize = usePrizeConfig().prizeConfig.currentPrize
+        const { excludeCodes, excludeDigits } = excludeRules.value
         const data = personConfig.value.allPersonList.filter((item: IPersonConfig) => {
-            return !item.prizeId.includes(currentPrize.id as string)
+            return !item.prizeId.includes(currentPrize.id as string) && !isTicketExcluded(item.uid, excludeCodes, excludeDigits)
         })
 
         return data
@@ -47,9 +70,12 @@ export const usePersonConfig = defineStore('person', () => {
     // 获取中奖人员详情
     const getAlreadyPersonDetail = computed(() => personConfig.value.alreadyPersonList)
     // 获取未中奖人员名单
-    const getNotPersonList = computed(() => personConfig.value.allPersonList.filter((item: IPersonConfig) => {
-        return item.isWin === false
-    }))
+    const getNotPersonList = computed(() => {
+        const { excludeCodes, excludeDigits } = excludeRules.value
+        return personConfig.value.allPersonList.filter((item: IPersonConfig) => {
+            return item.isWin === false && !isTicketExcluded(item.uid, excludeCodes, excludeDigits)
+        })
+    })
     // NOTE: action
     // 添加全部未中奖人员
     function addNotPersonList(personList: IPersonConfig[]) {
@@ -189,6 +215,8 @@ export const usePersonConfig = defineStore('person', () => {
         getAlreadyPersonList,
         getAlreadyPersonDetail,
         getNotPersonList,
+        excludeRules,
+        setTicketExcludeRules,
         addNotPersonList,
         addOnePerson,
         addAlreadyPersonList,
