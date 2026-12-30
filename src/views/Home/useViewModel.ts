@@ -20,9 +20,9 @@ import { defaultPersonList } from '@/store/data'
 import { useLotteryRecordStore } from '@/store/lotteryRecord'
 import { selectCard } from '@/utils'
 import { IndexDb } from '@/utils/dexie'
-import { formatTicketCode, getTicketEasterEgg } from '@/utils/ticketAlias'
-import { resolveUniversalBatch } from '@/utils/prizeBatch'
 import { rgba } from '@/utils/color'
+import { getPrizeBatchTarget, resolveUniversalBatch } from '@/utils/prizeBatch'
+import { formatTicketCode, getTicketEasterEgg } from '@/utils/ticketAlias'
 import { LotteryStatus } from './type'
 import { confettiFire, createSphereVertices, createTableVertices, getRandomElements, initTableData } from './utils'
 
@@ -73,6 +73,7 @@ export function useViewModel() {
     // 页面数据初始值
     const currentStatus = ref<LotteryStatus>(LotteryStatus.init) // 0为初始状态， 1为抽奖准备状态，2为抽奖中状态，3为抽奖结束状态
     const tableData = ref<any[]>([])
+    const cardPersons = ref<IPersonConfig[]>([])
     const luckyTargets = ref<any[]>([])
     const luckyCardList = ref<number[]>([])
     const luckyCount = ref(10)
@@ -525,16 +526,7 @@ export function useViewModel() {
         personPool.value = currentPrize.value.isAll ? [...notThisPrizePersonList.value] : [...notPersonList.value]
         let leftover = 0
         if (currentPrize.value.isUniversal) {
-            let batchTarget = currentPrize.value.count - currentPrize.value.isUsedCount
-            const customCount = currentPrize.value.separateCount
-            if (customCount && customCount.enable && customCount.countList.length > 0) {
-                for (let i = 0; i < customCount.countList.length; i++) {
-                    if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
-                        batchTarget = customCount.countList[i].count - customCount.countList[i].isUsedCount
-                        break
-                    }
-                }
-            }
+            const batchTarget = getPrizeBatchTarget(currentPrize.value)
             const plan = resolveUniversalBatch(personPool.value.length, batchTarget, tableData.value.length)
             if (plan.empty) {
                 currentPrize.value.count = currentPrize.value.isUsedCount
@@ -570,18 +562,8 @@ export function useViewModel() {
             }
             // 默认置为单次抽奖最大个数
             luckyCount.value = SINGLE_TIME_MAX_PERSON_COUNT
-            // 还剩多少人未抽
-            leftover = currentPrize.value.count - currentPrize.value.isUsedCount
-            const customCount = currentPrize.value.separateCount
-            if (customCount && customCount.enable && customCount.countList.length > 0) {
-                for (let i = 0; i < customCount.countList.length; i++) {
-                    if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
-                        // 根据自定义人数来抽取
-                        leftover = customCount.countList[i].count - customCount.countList[i].isUsedCount
-                        break
-                    }
-                }
-            }
+            // 还剩多少人未抽（含当前分段剩余名额）
+            leftover = getPrizeBatchTarget(currentPrize.value)
             luckyCount.value = leftover < luckyCount.value ? leftover : luckyCount.value
             if (typeof overrideCount === 'number' && overrideCount > 0) {
                 luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length)
@@ -844,30 +826,32 @@ export function useViewModel() {
      * @param {string} mod 模式
      */
     function randomBallData(mod: 'default' | 'lucky' | 'sphere' = 'default') {
-        // 两秒执行一次
         intervalTimer.value = setInterval(() => {
-            // 产生随机数数组
-            const indexLength = 4
-            const cardRandomIndexArr: number[] = []
-            const personRandomIndexArr: number[] = []
-            for (let i = 0; i < indexLength; i++) {
-                // 解决随机元素概率过于不均等问题
-                const randomCardIndex = Math.floor(Math.random() * (tableData.value.length - 1))
-                const randomPersonIndex = Math.floor(Math.random() * (allPersonList.value.length - 1))
-                if (luckyCardList.value.includes(randomCardIndex)) {
-                    continue
-                }
-                cardRandomIndexArr.push(randomCardIndex)
-                personRandomIndexArr.push(randomPersonIndex)
+            const len = tableData.value.length
+            if (len < 2 || cardPersons.value.length !== len) {
+                return
             }
-            for (let i = 0; i < cardRandomIndexArr.length; i++) {
-                if (!objects.value[cardRandomIndexArr[i]]) {
+            const changedSet = new Set<number>()
+            for (let i = 0; i < 4; i++) {
+                const a = Math.floor(Math.random() * len)
+                const b = Math.floor(Math.random() * len)
+                if (a === b || luckyCardList.value.includes(a) || luckyCardList.value.includes(b)) {
                     continue
                 }
-                objects.value[cardRandomIndexArr[i]].element = useElementStyle({
-                    element: objects.value[cardRandomIndexArr[i]].element,
-                    person: allPersonList.value[personRandomIndexArr[i]],
-                    index: cardRandomIndexArr[i],
+                const tmp = cardPersons.value[a]
+                cardPersons.value[a] = cardPersons.value[b]
+                cardPersons.value[b] = tmp
+                changedSet.add(a)
+                changedSet.add(b)
+            }
+            for (const idx of changedSet) {
+                if (!objects.value[idx] || !objects.value[idx].element) {
+                    continue
+                }
+                objects.value[idx].element = useElementStyle({
+                    element: objects.value[idx].element,
+                    person: cardPersons.value[idx],
+                    index: idx,
                     patternList: patternList.value,
                     patternColor: patternColor.value,
                     cardColor: cardColor.value,
@@ -998,7 +982,7 @@ export function useViewModel() {
             }
             const luckySlot = currentStatus.value === LotteryStatus.end && winnerBySlot.has(idx)
             const mod = luckySlot ? 'lucky' : (currentStatus.value === LotteryStatus.init ? 'default' : 'sphere')
-            const person = luckySlot ? winnerBySlot.get(idx)!.person : (tableData.value[idx] || {} as IPersonConfig)
+            const person = luckySlot ? winnerBySlot.get(idx)!.person : (cardPersons.value[idx] || tableData.value[idx] || {} as IPersonConfig)
             let scale = 1
             if (luckySlot) {
                 scale = useElementPosition(
@@ -1103,7 +1087,7 @@ export function useViewModel() {
                     .onStart(() => {
                         obj.element = useElementStyle({
                             element: obj.element,
-                            person: tableData.value[idx] || ({} as IPersonConfig),
+                            person: cardPersons.value[idx] || tableData.value[idx] || ({} as IPersonConfig),
                             index: idx,
                             patternList: patternList.value,
                             patternColor: patternColor.value,
@@ -1273,6 +1257,7 @@ export function useViewModel() {
 
     function refreshAfterInPlaceUndo() {
         tableData.value = initTableData({ allPersonList: allPersonList.value, rowCount: rowCount.value })
+        cardPersons.value = tableData.value.map(p => ({ ...p }))
         luckyTargets.value = []
         luckyCardList.value = []
         eggCardIndexMap.clear()
@@ -1329,6 +1314,7 @@ export function useViewModel() {
             if (allPersonList.value.length > 0 || (Date.now() - startTime) >= maxWaitTime) {
                 console.log('初始化完成')
                 tableData.value = initTableData({ allPersonList: allPersonList.value, rowCount: rowCount.value })
+                cardPersons.value = tableData.value.map(p => ({ ...p }))
                 initThreeJs()
                 animation()
                 containerRef.value!.style.color = `${textColor}`

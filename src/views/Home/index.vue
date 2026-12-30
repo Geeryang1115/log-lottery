@@ -9,6 +9,7 @@ import { useStageDisplay } from '@/hooks/useStageDisplay'
 import { useStatsOverlay } from '@/hooks/useStatsOverlay'
 import { useTemporaryLottery } from '@/hooks/useTemporaryLottery'
 import useStore from '@/store'
+import { getNextDrawCount } from '@/utils/prizeBatch'
 import HeaderTitle from './components/HeaderTitle/index.vue'
 import OptionButton from './components/OptionsButton/index.vue'
 import PrizeList from './components/PrizeList/index.vue'
@@ -19,11 +20,23 @@ import 'vue-toast-notification/dist/theme-sugar.css'
 
 const viewModel = useViewModel()
 const { setDefaultPersonList, tableData, currentStatus, enterLottery, stopLottery, containerRef, startLottery, continueLottery, isInitialDone, titleFont, titleFontSyncGlobal, luckyTargets, luckyEggs, refreshCardStyles, markedUnclaimedIds, toggleUnclaimedMark, previewReplaceMarked, previewRemoveMarkedOnly, previewRedrawAll, runMakeupDrawOnStage } = viewModel
-const { globalConfig, prizeConfig } = useStore()
+const { globalConfig, prizeConfig, personConfig } = useStore()
 const router = useRouter()
 
 const { getTopTitle: topTitle, getTextColor: textColor, getTextSize: textSize, getBackground: homeBackground, getCompanyName: companyName, getAnnualTheme: annualTheme, getTicketMode: ticketMode, getIsShowAdjustPanel: isShowAdjustPanel } = storeToRefs(globalConfig)
 const { getCurrentPrize: currentPrize } = storeToRefs(prizeConfig)
+const { getAllPersonList: allPersons } = storeToRefs(personConfig)
+
+const eligiblePoolSize = computed(() => {
+    if (!currentPrize.value) {
+        return 0
+    }
+    if (currentPrize.value.isAll) {
+        return allPersons.value.filter(p => !(p.prizeId || []).some(id => String(id) === String(currentPrize.value.id))).length
+    }
+    return allPersons.value.filter(p => !p.isWin).length
+})
+const nextBatchCount = computed(() => getNextDrawCount(currentPrize.value, eligiblePoolSize.value, tableData.value.length || 119))
 const { isFullscreen, isBigScreen, toggleFullScreenMode, toggleBigScreen, exitBigScreen, bindStageHotkeys } = useStageDisplay()
 
 bindStageHotkeys()
@@ -174,6 +187,9 @@ watch(pendingMakeup, () => tryConsumeMakeup())
       <OptionButton
         :current-status="currentStatus"
         :table-data="tableData"
+        :batch-count="nextBatchCount"
+        :prize-used-count="currentPrize?.isUsedCount || 0"
+        :prize-total-count="currentPrize?.count || 0"
         :enter-lottery="enterLottery"
         :start-lottery="startLottery"
         :stop-lottery="stopLottery"

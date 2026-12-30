@@ -1,4 +1,5 @@
 import type { IPrizeConfig } from '@/types/storeType'
+import { SINGLE_TIME_MAX_PERSON_COUNT } from '@/constant/config'
 import { buildSegmentsForBatch } from '@/hooks/useTemporaryLottery'
 
 export function getPrizeBatchSize(prize: IPrizeConfig): number {
@@ -38,4 +39,27 @@ export function resolveUniversalBatch(poolSize: number, batchTarget: number, tab
         luckyCount: Math.min(Math.max(1, batchTarget), maxStageBatch, poolSize),
         empty: false,
     }
+}
+
+export function getPrizeBatchTarget(prize: IPrizeConfig): number {
+    const customCount = prize.separateCount
+    if (customCount && customCount.enable && customCount.countList.length > 0) {
+        for (let i = 0; i < customCount.countList.length; i++) {
+            if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
+                return customCount.countList[i].count - customCount.countList[i].isUsedCount
+            }
+        }
+    }
+    return Math.max(0, (prize.count || 0) - (prize.isUsedCount || 0))
+}
+
+export function getNextDrawCount(prize: IPrizeConfig | null | undefined, poolSize: number, tableLength = 119): number {
+    if (!prize || prize.isUsed || poolSize <= 0) {
+        return 0
+    }
+    const batchTarget = getPrizeBatchTarget(prize)
+    if (prize.isUniversal) {
+        return resolveUniversalBatch(poolSize, batchTarget, tableLength).luckyCount
+    }
+    return Math.min(SINGLE_TIME_MAX_PERSON_COUNT, batchTarget)
 }

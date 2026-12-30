@@ -14,14 +14,8 @@ export function initTableData({ allPersonList, rowCount }: { allPersonList: IPer
         return []
     }
     const totalCount = rowCount * 7
-    const allPersonLength = allPersonList.length
-    if (allPersonLength < totalCount) {
-        tableData = Array.from({ length: totalCount }, () => JSON.parse(JSON.stringify(allPersonList))).flat()
-    }
-    else {
-        tableData = allPersonList.slice(0, totalCount).map(item => ({ ...item }))
-    }
-    tableData = filterData(tableData.slice(0, totalCount), rowCount)
+    tableData = allPersonList.slice(0, totalCount).map(item => ({ ...item }))
+    tableData = filterData(tableData, rowCount)
     return tableData
 }
 

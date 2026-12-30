@@ -92,6 +92,15 @@ describe('initTableData non-mutation regression', () => {
         expect(persons.map(p => p.id)).toEqual(originalIds)
         expect(persons.every(p => p.isWin === false && p.prizeId.length === 0)).toBe(true)
     })
+
+    it('does not duplicate ticket codes when pool is smaller than card slots', () => {
+        const persons = buildTicketPersons({ startNo: 1, endNo: 200, padLength: 3, excludeDigits: ['4'] })
+        const smallPool = persons.slice(0, 40)
+        const table = initTableData({ allPersonList: smallPool, rowCount: 17 })
+        expect(table.length).toBe(40)
+        expect(new Set(table.map(p => p.uid)).size).toBe(40)
+        expect(table.every(p => !p.uid.includes('4'))).toBe(true)
+    })
 })
 
 describe('ticket code generator & aliases', () => {

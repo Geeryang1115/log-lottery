@@ -5,7 +5,7 @@ import { defaultPrizeList } from '@/store/data'
 import { buildTicketPersons } from '@/utils/ticketAlias'
 import { computeLotteryStats, findTicketsByCode } from '@/utils/stats'
 import { buildSegmentsForBatch, getFirstUnusedOfficialPrize } from '@/hooks/useTemporaryLottery'
-import { applyPrizeBatchSize, describePrizeBatches, getPrizeBatchSize, resolveUniversalBatch } from '@/utils/prizeBatch'
+import { applyPrizeBatchSize, describePrizeBatches, getNextDrawCount, getPrizeBatchSize, resolveUniversalBatch } from '@/utils/prizeBatch'
 
 describe('prize batch editing & universal prize plan', () => {
     it('rebuilds batch sizes while preserving already-drawn progress', () => {
@@ -27,6 +27,20 @@ describe('prize batch editing & universal prize plan', () => {
         expect(resolveUniversalBatch(50, 80, 119)).toEqual({ luckyCount: 50, empty: false })
         expect(resolveUniversalBatch(0, 80, 119)).toEqual({ luckyCount: 0, empty: true })
         expect(resolveUniversalBatch(50, 80, 30).luckyCount).toBeLessThan(30)
+    })
+
+    it('computes next draw count shown on stage consistently with batch plan', () => {
+        const prize = JSON.parse(JSON.stringify(defaultPrizeList[0])) as IPrizeConfig
+        expect(getNextDrawCount(prize, 162, 119)).toBe(10)
+        prize.separateCount.countList[0].isUsedCount = 10
+        expect(getNextDrawCount(prize, 162, 119)).toBe(10)
+        prize.separateCount.countList = [{ id: '0', count: 15, isUsedCount: 0 }, { id: '1', count: 25, isUsedCount: 0 }]
+        expect(getNextDrawCount(prize, 162, 119)).toBe(15)
+
+        const universal = { ...prize, isUniversal: true, count: 100, isUsedCount: 0, separateCount: { enable: false, countList: [] } }
+        expect(getNextDrawCount(universal, 80, 119)).toBe(60)
+        expect(getNextDrawCount(universal, 30, 119)).toBe(30)
+        expect(getNextDrawCount({ ...prize, isUsed: true }, 162, 119)).toBe(0)
     })
 })
 

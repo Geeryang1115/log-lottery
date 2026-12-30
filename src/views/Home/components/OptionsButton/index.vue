@@ -6,19 +6,31 @@ import { LotteryStatus } from '@/views/Home/type'
 interface Props {
     currentStatus: LotteryStatus
     tableData: any[]
+    batchCount?: number
+    prizeUsedCount?: number
+    prizeTotalCount?: number
     enterLottery: () => void
     startLottery: () => void
     stopLottery: () => void
     continueLottery: () => void
 }
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+    batchCount: undefined,
+    prizeUsedCount: 0,
+    prizeTotalCount: 0,
+})
 
-const { currentStatus, tableData, enterLottery, startLottery, stopLottery, continueLottery } = toRefs(props)
+const { currentStatus, tableData, batchCount, prizeUsedCount, prizeTotalCount, enterLottery, startLottery, stopLottery, continueLottery } = toRefs(props)
 const { t } = useI18n()
 </script>
 
 <template>
   <div id="menu" class="stage-menu">
+    <div v-if="batchCount !== undefined" class="batch-count-pill">
+      <span>本轮抽取 <strong>{{ batchCount }}</strong> 人</span>
+      <span class="batch-sep" />
+      <span class="batch-progress">已抽 {{ prizeUsedCount }}/{{ prizeTotalCount }}</span>
+    </div>
     <div v-if="tableData.length > 0 && currentStatus !== LotteryStatus.end" class="stage-hint">
       <span v-if="currentStatus === LotteryStatus.init">点击按钮或按空格键 · 进入抽奖准备</span>
       <span v-else-if="currentStatus === LotteryStatus.ready">球体已就绪 · 按空格键开始滚动</span>
@@ -56,6 +68,39 @@ const { t } = useI18n()
     flex-direction: column;
     align-items: center;
     text-align: center;
+}
+
+.batch-count-pill {
+    margin-bottom: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 20px;
+    border-radius: 999px;
+    font-size: 15px;
+    letter-spacing: 1px;
+    color: #F5D061;
+    background: rgba(16, 13, 6, 0.88);
+    border: 1px solid rgba(212, 175, 55, 0.45);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+
+    strong {
+        font-size: 20px;
+        font-weight: 800;
+        color: #FFF3B0;
+        margin: 0 2px;
+    }
+}
+
+.batch-sep {
+    width: 1px;
+    height: 13px;
+    background: rgba(212, 175, 55, 0.4);
+}
+
+.batch-progress {
+    font-size: 13px;
+    color: rgba(229, 200, 102, 0.88);
 }
 
 .stage-hint {
