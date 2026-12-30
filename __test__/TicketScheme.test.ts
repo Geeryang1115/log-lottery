@@ -106,6 +106,16 @@ describe('ticket code generator & aliases', () => {
         expect(list.every(p => !p.isWin && p.prizeId.length === 0)).toBe(true)
     })
 
+    it('excludes codes containing specified digits', () => {
+        const list = buildTicketPersons({ startNo: 1, endNo: 50, padLength: 2, excludeDigits: ['4'] })
+        expect(list.some(p => p.uid.includes('4'))).toBe(false)
+        expect(list).toHaveLength(50 - 14)
+        expect(list[0].uid).toBe('01')
+
+        const multi = buildTicketPersons({ startNo: 1, endNo: 20, excludeDigits: ['4', '7'] })
+        expect(multi.map(p => p.uid)).toEqual(['1', '2', '3', '5', '6', '8', '9', '10', '11', '12', '13', '15', '16', '18', '19', '20'])
+    })
+
     it('supports guest naming mode and deterministic alias', () => {
         const list = buildTicketPersons({ startNo: 5, endNo: 5, padLength: 3, aliasMode: 'guest' })
         expect(list[0].uid).toBe('005')

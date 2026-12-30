@@ -112,18 +112,20 @@ export interface BuildTicketOptions {
     endNo: number
     padLength?: number
     excludeCodes?: string[]
+    excludeDigits?: string[]
     aliasMode?: 'alias' | 'guest'
 }
 
 export function buildTicketPersons(options: BuildTicketOptions): IPersonConfig[] {
-    const { startNo, endNo, padLength = 0, excludeCodes = [], aliasMode = 'alias' } = options
+    const { startNo, endNo, padLength = 0, excludeCodes = [], excludeDigits = [], aliasMode = 'alias' } = options
     const excludeSet = new Set(excludeCodes.map(c => formatTicketCode(c).replace(/^0+/, '') || '0'))
+    const excludeDigitList = excludeDigits.map(d => d.trim()).filter(Boolean)
     const list: IPersonConfig[] = []
     const baseTime = Date.now()
 
     for (let n = startNo; n <= endNo; n++) {
         const rawCode = String(n)
-        if (excludeSet.has(rawCode)) {
+        if (excludeSet.has(rawCode) || excludeDigitList.some(d => rawCode.includes(d))) {
             continue
         }
         const code = padLength > 0 ? rawCode.padStart(padLength, '0') : rawCode

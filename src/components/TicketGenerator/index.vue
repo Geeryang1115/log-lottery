@@ -15,6 +15,7 @@ const startText = ref('1')
 const endText = ref('200')
 const padLength = ref(3)
 const excludeText = ref('')
+const excludeDigitText = ref('')
 const aliasMode = ref<'alias' | 'guest'>('alias')
 const enableEgg = ref(true)
 const resetPrizeProgress = ref(true)
@@ -22,6 +23,7 @@ const errorMsg = ref('')
 const submitting = ref(false)
 
 const excludeList = computed(() => excludeText.value.split(/[,，\s]+/).filter(Boolean))
+const excludeDigits = computed(() => Array.from(new Set(excludeDigitText.value.split(/[,，\s]+/).filter(s => /^\d+$/.test(s)))))
 
 const validation = computed(() => {
     const start = Number(startText.value)
@@ -41,9 +43,11 @@ const validation = computed(() => {
     }
     const excludeNumeric = excludeList.value.map(s => String(Number(s))).filter(s => s !== 'NaN')
     const excludeSet = new Set(excludeNumeric)
+    const digits = excludeDigits.value
     let count = 0
     for (let i = start; i <= end; i++) {
-        if (!excludeSet.has(String(i))) {
+        const raw = String(i)
+        if (!excludeSet.has(raw) && !digits.some(d => raw.includes(d))) {
             count++
         }
     }
@@ -56,9 +60,10 @@ const previewList = computed(() => {
     }
     return buildTicketPersons({
         startNo: validation.value.start,
-        endNo: Math.min(validation.value.end, validation.value.start + 2),
+        endNo: validation.value.end,
         padLength: validation.value.pad,
         excludeCodes: excludeList.value,
+        excludeDigits: excludeDigits.value,
         aliasMode: aliasMode.value,
     }).slice(0, 3)
 })
@@ -85,6 +90,7 @@ async function handleGenerate() {
             endNo: validation.value.end,
             padLength: validation.value.pad,
             excludeCodes: excludeList.value,
+            excludeDigits: excludeDigits.value,
             aliasMode: aliasMode.value,
         })
 
@@ -152,6 +158,11 @@ defineExpose({ showDialog })
       <label class="form-control mt-3 block">
         <span class="label-text text-xs text-amber-200 mb-1">排除号码（选填，逗号分隔，如作废券）</span>
         <input v-model="excludeText" type="text" placeholder="如：13, 44, 250" class="input input-bordered input-sm w-full bg-black/40 border-[#D4AF37]/40 text-amber-100">
+      </label>
+
+      <label class="form-control mt-3 block">
+        <span class="label-text text-xs text-amber-200 mb-1">去除含指定数字的编号（选填，如填 4，则 4、14、40 等含 4 的编号都会去除）</span>
+        <input v-model="excludeDigitText" type="text" placeholder="如：4（多个数字用逗号分隔，如 4, 7）" class="input input-bordered input-sm w-full bg-black/40 border-[#D4AF37]/40 text-amber-100">
       </label>
 
       <div class="mt-4 space-y-2 text-sm">
