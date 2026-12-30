@@ -5,6 +5,29 @@ import { defaultPrizeList } from '@/store/data'
 import { buildTicketPersons } from '@/utils/ticketAlias'
 import { computeLotteryStats, findTicketsByCode } from '@/utils/stats'
 import { buildSegmentsForBatch, getFirstUnusedOfficialPrize } from '@/hooks/useTemporaryLottery'
+import { applyPrizeBatchSize, describePrizeBatches, getPrizeBatchSize, resolveUniversalBatch } from '@/utils/prizeBatch'
+
+describe('prize batch editing & universal prize plan', () => {
+    it('rebuilds batch sizes while preserving already-drawn progress', () => {
+        const prize = JSON.parse(JSON.stringify(defaultPrizeList[0])) as IPrizeConfig
+        prize.isUsedCount = 12
+        applyPrizeBatchSize(prize, 5)
+        expect(getPrizeBatchSize(prize)).toBe(5)
+        expect(prize.separateCount.countList.reduce((s, x) => s + x.count, 0)).toBe(40)
+        expect(prize.separateCount.countList.reduce((s, x) => s + x.isUsedCount, 0)).toBe(12)
+        expect(describePrizeBatches(prize)).toBe('每次 5 个 · 共 8 批')
+
+        applyPrizeBatchSize(prize, 99)
+        expect(getPrizeBatchSize(prize)).toBe(40)
+    })
+
+    it('plans universal draws to take all remaining pool with safe stage batch cap', () => {
+        expect(resolveUniversalBatch(36, 0, 119)).toEqual({ luckyCount: 36, totalCount: 36, empty: false })
+        expect(resolveUniversalBatch(150, 0, 119)).toEqual({ luckyCount: 60, totalCount: 150, empty: false })
+        expect(resolveUniversalBatch(0, 80, 119)).toEqual({ luckyCount: 0, totalCount: 80, empty: true })
+        expect(resolveUniversalBatch(50, 0, 30).luckyCount).toBeLessThan(30)
+    })
+})
 
 describe('temporary prize segment helper', () => {
     it('splits total into draw batches summing to total and distributes used count', () => {

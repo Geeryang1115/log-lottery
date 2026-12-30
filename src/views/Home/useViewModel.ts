@@ -21,6 +21,7 @@ import { useLotteryRecordStore } from '@/store/lotteryRecord'
 import { selectCard } from '@/utils'
 import { IndexDb } from '@/utils/dexie'
 import { formatTicketCode, getTicketEasterEgg } from '@/utils/ticketAlias'
+import { resolveUniversalBatch } from '@/utils/prizeBatch'
 import { rgba } from '@/utils/color'
 import { LotteryStatus } from './type'
 import { confettiFire, createSphereVertices, createTableVertices, getRandomElements, initTableData } from './utils'
@@ -522,36 +523,57 @@ export function useViewModel() {
             return
         }
         personPool.value = currentPrize.value.isAll ? [...notThisPrizePersonList.value] : [...notPersonList.value]
-        const requiredPoolCount = typeof overrideCount === 'number' && overrideCount > 0
-            ? overrideCount
-            : currentPrize.value.count - currentPrize.value.isUsedCount
-        if (personPool.value.length < requiredPoolCount) {
-            toast.open({
-                message: i18n.global.t('error.personNotEnough'),
-                type: 'warning',
-                position: 'top-right',
-                duration: 10000,
-            })
-
-            return
+        let leftover = 0
+        if (currentPrize.value.isUniversal) {
+            const plan = resolveUniversalBatch(personPool.value.length, currentPrize.value.isUsedCount, tableData.value.length)
+            if (plan.empty) {
+                currentPrize.value.count = plan.totalCount
+                currentPrize.value.isUsed = true
+                prizeConfig.updatePrizeConfig(currentPrize.value)
+                toast.open({
+                    message: '没有可参与阳光普照的券号，阳光普照奖已结束',
+                    type: 'warning',
+                    position: 'top-right',
+                    duration: 6000,
+                })
+                return
+            }
+            luckyCount.value = plan.luckyCount
+            currentPrize.value.count = plan.totalCount
+            leftover = plan.luckyCount
         }
-        // 默认置为单次抽奖最大个数
-        luckyCount.value = SINGLE_TIME_MAX_PERSON_COUNT
-        // 还剩多少人未抽
-        let leftover = currentPrize.value.count - currentPrize.value.isUsedCount
-        const customCount = currentPrize.value.separateCount
-        if (customCount && customCount.enable && customCount.countList.length > 0) {
-            for (let i = 0; i < customCount.countList.length; i++) {
-                if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
-                    // 根据自定义人数来抽取
-                    leftover = customCount.countList[i].count - customCount.countList[i].isUsedCount
-                    break
+        else {
+            const requiredPoolCount = typeof overrideCount === 'number' && overrideCount > 0
+                ? overrideCount
+                : currentPrize.value.count - currentPrize.value.isUsedCount
+            if (personPool.value.length < requiredPoolCount) {
+                toast.open({
+                    message: i18n.global.t('error.personNotEnough'),
+                    type: 'warning',
+                    position: 'top-right',
+                    duration: 10000,
+                })
+
+                return
+            }
+            // 默认置为单次抽奖最大个数
+            luckyCount.value = SINGLE_TIME_MAX_PERSON_COUNT
+            // 还剩多少人未抽
+            leftover = currentPrize.value.count - currentPrize.value.isUsedCount
+            const customCount = currentPrize.value.separateCount
+            if (customCount && customCount.enable && customCount.countList.length > 0) {
+                for (let i = 0; i < customCount.countList.length; i++) {
+                    if (customCount.countList[i].isUsedCount < customCount.countList[i].count) {
+                        // 根据自定义人数来抽取
+                        leftover = customCount.countList[i].count - customCount.countList[i].isUsedCount
+                        break
+                    }
                 }
             }
-        }
-        luckyCount.value = leftover < luckyCount.value ? leftover : luckyCount.value
-        if (typeof overrideCount === 'number' && overrideCount > 0) {
-            luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length)
+            luckyCount.value = leftover < luckyCount.value ? leftover : luckyCount.value
+            if (typeof overrideCount === 'number' && overrideCount > 0) {
+                luckyCount.value = Math.min(Math.floor(overrideCount), personPool.value.length)
+            }
         }
         originalBatchCount.value = luckyCount.value
         markedUnclaimedIds.value = []

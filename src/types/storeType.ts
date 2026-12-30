@@ -25,6 +25,7 @@ export interface IPrizeConfig {
     name: string
     sort: number
     isAll: boolean
+    isUniversal?: boolean
     count: number
     isUsedCount: number
     picture: {
